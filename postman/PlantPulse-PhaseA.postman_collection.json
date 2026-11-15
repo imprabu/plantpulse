@@ -1,0 +1,426 @@
+{
+  "info": {
+    "name": "PlantPulse Phase A",
+    "description": "Ordered Phase A flow: health → signup → activate → signin → session → roles → sites → invite → channel APIs.\n\n1. Select environment **PlantPulse Local**.\n2. Run folders **01–10** in order.\n3. After signup, set Host to `{{accountDomain}}.localhost:8080` (requests already do this).\n4. For Channel folder: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1` and paste into `channelJwt`.\n5. Activation token: if email is mocked, copy token from DB `activation_tokens` or logs into `activationToken`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "item": [
+        {
+          "name": "GET actuator health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Signup",
+      "item": [
+        {
+          "name": "POST signup (PLANTPULSE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  try {",
+                  "    const j = pm.response.json();",
+                  "    if (j.domain) {",
+                  "      let d = j.domain;",
+                  "      if (d.includes('.')) d = d.split('.')[0];",
+                  "      pm.environment.set('accountDomain', d);",
+                  "    }",
+                  "  } catch (e) {}",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyName\": \"Acme Plant Monitoring\",\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"industryType\": \"WaterUtilities\",\n  \"firstName\": \"Alice\",\n  \"lastName\": \"Owner\",\n  \"productCode\": \"PLANTPULSE\",\n  \"region\": \"ap-south-1\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/signup",
+            "description": "Creates Organization + Account + ACCOUNT_ADMIN membership (pending activation). Response includes account domain — store as accountDomain (e.g. acmeplant)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Activate",
+      "item": [
+        {
+          "name": "GET validate activation token (optional)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts/activate/validate-token?token={{activationToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["accounts", "activate", "validate-token"],
+              "query": [{ "key": "token", "value": "{{activationToken}}" }]
+            }
+          }
+        },
+        {
+          "name": "POST activate owner",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"firstName\": \"Alice\",\n  \"lastName\": \"Owner\",\n  \"phoneNumber\": \"+91-9876543210\",\n  \"password\": \"{{ownerPassword}}\",\n  \"retypePassword\": \"{{ownerPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/accounts/activate?token={{activationToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["accounts", "activate"],
+              "query": [{ "key": "token", "value": "{{activationToken}}" }]
+            },
+            "description": "Sets password and activates. Prefer token from signup email/DB. Host must be {{accountDomain}}.localhost."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Signin",
+      "item": [
+        {
+          "name": "POST signin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.jwtToken) pm.environment.set('userJwt', j.jwtToken);",
+                  "  else if (j.token) pm.environment.set('userJwt', j.token);",
+                  "  const cookie = pm.cookies.get('hrsession');",
+                  "  if (cookie) pm.environment.set('userJwt', cookie);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/signin",
+            "description": "Returns session cookie hrsession and/or JWT. Tests save userJwt / accountId / userId when present."
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Session",
+      "item": [
+        {
+          "name": "GET session (Bearer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.accountId) pm.environment.set('accountId', String(j.accountId));",
+                  "  if (j.userId) pm.environment.set('userId', String(j.userId));",
+                  "  if (j.token) pm.environment.set('userJwt', j.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "description": "Expect siteScope.mode = ALL_SITES for ACCOUNT_ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Roles",
+      "item": [
+        {
+          "name": "GET roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const roles = pm.response.json();",
+                  "  const list = Array.isArray(roles) ? roles : (roles.content || roles.roles || []);",
+                  "  list.forEach(r => {",
+                  "    const code = r.code || r.roleCode;",
+                  "    if (code === 'ADMIN') pm.environment.set('adminRoleId', String(r.id));",
+                  "    if (code === 'USER') pm.environment.set('userRoleId', String(r.id));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "url": "{{baseUrl}}/accounts/roles"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Sites",
+      "item": [
+        {
+          "name": "POST create site",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.id) pm.environment.set('siteId', j.id);",
+                  "  if (j.code) pm.environment.set('siteCode', j.code);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{siteCode}}\",\n  \"name\": \"Main STP Plant\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/sites"
+          }
+        },
+        {
+          "name": "GET list sites",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "url": "{{baseUrl}}/accounts/sites"
+          }
+        },
+        {
+          "name": "GET site by code",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "url": "{{baseUrl}}/accounts/sites/{{siteCode}}"
+          }
+        },
+        {
+          "name": "PATCH update site",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Main STP Plant (Updated)\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/sites/{{siteId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Members",
+      "item": [
+        {
+          "name": "GET list members",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "url": "{{baseUrl}}/accounts/members"
+          }
+        },
+        {
+          "name": "POST invite ADMIN (with siteIds)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{memberEmail}}\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"Bob\",\n  \"lastName\": \"Admin\",\n  \"siteIds\": [\"{{siteId}}\"]\n}"
+            },
+            "url": "{{baseUrl}}/accounts/members/invite",
+            "description": "Requires siteIds for ADMIN. Expect 400 without them."
+          }
+        },
+        {
+          "name": "POST invite ADMIN without sites (expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"nosite@acmeplant.test\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"No\",\n  \"lastName\": \"Site\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/members/invite"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Channel (S2S)",
+      "item": [
+        {
+          "name": "POST channel session",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{channelJwt}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jwtToken\": \"{{userJwt}}\"\n}"
+            },
+            "url": "{{baseUrl}}/channel/accounts/session",
+            "description": "Body uses SessionValidationRequest.jwtToken. Set channelJwt via: python3 create_channel_jwt.py {{accountId}} {{userId}} v1"
+          }
+        },
+        {
+          "name": "POST authorize check (measurement.read + site)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{channelJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"siteCode\": \"{{siteCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/channel/accounts/authorize/check"
+          }
+        },
+        {
+          "name": "POST authorize check (wrong site — expect authorized false)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{channelJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"siteCode\": \"DOES-NOT-EXIST\"\n}"
+            },
+            "url": "{{baseUrl}}/channel/accounts/authorize/check"
+          }
+        },
+        {
+          "name": "GET channel account info",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{channelJwt}}" }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/info"
+          }
+        },
+        {
+          "name": "GET channel list sites",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{channelJwt}}" }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/sites"
+          }
+        },
+        {
+          "name": "GET channel site by code",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{channelJwt}}" }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/sites/{{siteCode}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Hardening checks",
+      "item": [
+        {
+          "name": "GET /test/anything (expect 401/404 — not open)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/test/anything"
+          }
+        }
+      ]
+    }
+  ]
+}

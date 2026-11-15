@@ -1,0 +1,43 @@
+databaseChangeLog:
+  # Consolidated schema migrations - TiDB compatible (no foreign keys, uses AUTO_RANDOM)
+  # Order matters: organizations/products first, then accounts, then dependent tables
+  - include:
+      file: db/changelog/20251201-consolidated-organizations-products.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-accounts.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-users.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-memberships.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-sessions.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-user-credentials.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-account-configs.yaml
+  - include:
+      file: db/changelog/20251201-consolidated-modules.yaml
+  - include:
+      file: db/changelog/20251201-drop-unused-role-tables.yaml
+  - include:
+      file: db/changelog/20251201-create-roles-privileges-system.yaml
+  - include:
+      file: db/changelog/20251201-insert-default-roles-privileges.yaml
+  - include:
+      file: db/changelog/20251201-remove-global-roles.yaml
+  - include:
+      file: db/changelog/20251201-migrate-memberships-to-role-id.yaml
+  - include:
+      file: db/changelog/20251201-migrate-sessions-to-role-id.yaml
+  - include:
+      file: db/changelog/20251201-remove-email-from-accounts.yaml
+  - include:
+      file: db/changelog/20251201-backfill-organizations.yaml
+  - include:
+      file: db/changelog/20251201-add-region-to-accounts.yaml
+  - include:
+      file: db/changelog/20251201-add-sessions-last-active-index.yaml
+  - include:
+      file: db/changelog/20251208-create-activation-tokens.yaml
+  - include:
+      file: db/changelog/20260326-plantpulse-sites-roles.yaml

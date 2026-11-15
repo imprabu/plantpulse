@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20251201-backfill-organizations
+      author: codex
+      comment: Backfill organizations for existing accounts
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO organizations(name, primary_domain, status, updated_at)
+              SELECT a.company_name, a.domain, 'ACTIVE', ''
+              FROM accounts a
+              LEFT JOIN organizations o ON o.primary_domain = a.domain
+              WHERE a.organization_id IS NULL AND o.id IS NULL;
+        - sql:
+            dbms: mysql
+            sql: |
+              UPDATE accounts a
+              JOIN organizations o ON o.primary_domain = a.domain
+              SET a.organization_id = o.id
+              WHERE a.organization_id IS NULL;
+        - sql:
+            dbms: postgresql
+            sql: |
+              UPDATE accounts a
+              SET organization_id = o.id
+              FROM organizations o
+              WHERE a.organization_id IS NULL
+                AND o.primary_domain = a.domain;

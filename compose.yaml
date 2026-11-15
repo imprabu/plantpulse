@@ -1,0 +1,110 @@
+# PlantPulse local stack (Podman or Docker Compose)
+#
+# Services:
+#   postgres, redis
+#   plantpulse        — HTTP API (enqueues jobs; JobRunr server OFF)
+#   plantpulse-worker — JobRunr background workers (same image; JobRunr server ON)
+#
+# Usage:
+#   podman machine start   # macOS if needed
+#   podman-compose up -d --build
+#   curl http://localhost:8080/actuator/health
+#   open http://localhost:8000   # JobRunr dashboard (worker)
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16
+    container_name: plantpulse-postgres
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_DB: plantpulse_accounts
+      POSTGRES_USER: plantpulse
+      POSTGRES_PASSWORD: plantpulse
+    volumes:
+      - plantpulse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U plantpulse -d plantpulse_accounts']
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: docker.io/library/redis:7
+    container_name: plantpulse-redis
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  plantpulse:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: plantpulse:local
+    container_name: plantpulse-app
+    ports:
+      - '8080:8080'
+    env_file:
+      - envVariables_podman
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/plantpulse_accounts
+      DB_USER: plantpulse
+      DB_PASSWORD: plantpulse
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      JOBRUNR_REDIS_HOST: redis
+      KAFKA_ENABLED: 'false'
+      APP_DOMAIN_NAME: localhost
+      LOG_DIR: /app/logs
+      # API role: enqueue only — do not run background workers here
+      JOBRUNR_BACKGROUND_JOB_SERVER_ENABLED: 'false'
+      JOBRUNR_DASHBOARD_ENABLED: 'false'
+      PLANTPULSE_ROLE: api
+    volumes:
+      - ./logs:/app/logs:Z
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  plantpulse-worker:
+    image: plantpulse:local
+    container_name: plantpulse-worker
+    ports:
+      - '8081:8081'   # actuator / health on worker
+      - '8000:8000'   # JobRunr dashboard
+    env_file:
+      - envVariables_podman
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/plantpulse_accounts
+      DB_USER: plantpulse
+      DB_PASSWORD: plantpulse
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      JOBRUNR_REDIS_HOST: redis
+      KAFKA_ENABLED: 'false'
+      APP_DOMAIN_NAME: localhost
+      LOG_DIR: /app/logs
+      SERVER_PORT: '8081'
+      # Worker role: process jobs from Redis queue
+      JOBRUNR_BACKGROUND_JOB_SERVER_ENABLED: 'true'
+      JOBRUNR_DASHBOARD_ENABLED: 'true'
+      JOBRUNR_DASHBOARD_PORT: '8000'
+      PLANTPULSE_ROLE: worker
+    volumes:
+      - ./logs:/app/logs:Z
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      plantpulse:
+        condition: service_started
+
+volumes:
+  plantpulse_pgdata:
