@@ -8,7 +8,7 @@ Helm chart for **API + JobRunr worker**. Postgres and Redis are **external** (no
 | Staging | [`helm/plantpulse/values-staging.yaml`](helm/plantpulse/values-staging.yaml) | local minikube (same as dev for now) | `plantpulse-staging` |
 | Production | [`helm/plantpulse/values-production.yaml`](helm/plantpulse/values-production.yaml) | TBD cloud | `plantpulse` |
 
-CI image tags: [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) — `staging` / `staging-<sha>` from the `staging` branch; version tags `vX.Y.Z` → `:X.Y.Z`, `:production`.
+CI image tags: [`.github/workflows/docker-image.yml`](../.github/workflows/docker-image.yml) — `staging` / `staging-<sha>` from the `staging` branch; version tags `vX.Y.Z` → `:X.Y.Z`, `:production`.
 
 ## Configure database and Redis per env
 
