@@ -80,7 +80,7 @@ Channel JWT: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1` → pas
 
 ## CI/CD (images → GHCR)
 
-Workflow: [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml)
+Workflow: [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml)
 
 | Trigger | Image tags |
 | --- | --- |
