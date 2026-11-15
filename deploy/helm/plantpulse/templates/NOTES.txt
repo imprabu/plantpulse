@@ -1,0 +1,19 @@
+PlantPulse {{ .Chart.AppVersion }} released as {{ .Release.Name }} in {{ .Release.Namespace }}.
+
+Database: {{ .Values.database.url }}
+Redis:    {{ .Values.redis.host }}:{{ .Values.redis.port }}
+
+{{- if .Values.api.enabled }}
+API service: {{ include "plantpulse.fullname" . }}-api ({{ .Values.service.api.type }})
+{{- if and (eq .Values.service.api.type "NodePort") .Values.service.api.nodePort }}
+
+  minikube service {{ include "plantpulse.fullname" . }}-api -n {{ .Release.Namespace }} --url
+  # or: curl http://$(minikube ip):{{ .Values.service.api.nodePort }}/actuator/health
+{{- end }}
+{{- end }}
+
+{{- if .Values.worker.enabled }}
+Worker service: {{ include "plantpulse.fullname" . }}-worker
+{{- end }}
+
+Postgres and Redis are external — ensure they are reachable at the hosts above before pods become Ready.

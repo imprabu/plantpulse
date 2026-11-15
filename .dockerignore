@@ -1,0 +1,38 @@
+.git
+.github
+.cursor
+.idea
+.vscode
+.gradle
+build
+bin
+logs
+*.log
+.DS_Store
+
+# Local secrets / env (never bake into image)
+envVariables_*
+.env
+.env.*
+sendgrid.env
+test-cookies.txt
+*.pem
+*.key
+
+# Not needed for Spring Boot jar build
+frontend
+docs
+chat-export
+postman
+scripts
+package-lock.json
+podman-deploy.sh
+create_channel_jwt.py
+README.md
+**/*.md
+!gradle/wrapper/**
+
+# Gradle / IDE noise
+**/.gradle/
+**/build/
+**/.idea/

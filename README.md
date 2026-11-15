@@ -78,6 +78,25 @@ Channel JWT: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1` → pas
 | [docs/LLD-PLANTPULSE.md](docs/LLD-PLANTPULSE.md) | Low-level design |
 | [docs/EXTENSIBILITY.md](docs/EXTENSIBILITY.md) | Multi-device extension model |
 
+## CI/CD (images → GHCR)
+
+Workflow: [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml)
+
+| Trigger | Image tags |
+| --- | --- |
+| Push to `staging` | `staging`, `staging-<sha>` |
+| Version tag `v1.2.3` (after merge to master/main) | **`1.2.3`**, `v1.2.3`, `1.2`, `1`, `production` |
+
+Production is **versioned** — deploy a specific tag, e.g. `ghcr.io/<owner>/plantpulse:1.2.3`.
+
+```bash
+# after merge to master/main
+git tag -a v1.2.3 -m "Release 1.2.3"
+git push origin v1.2.3
+```
+
+Helm deploy (dev / staging / production): [`deploy/README.md`](deploy/README.md)
+
 ## Architecture (locked)
 
 ```text

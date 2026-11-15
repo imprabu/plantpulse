@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "plantpulse.configMapName" . }}
+  labels:
+    {{- include "plantpulse.labels" . | nindent 4 }}
+data:
+  DB_URL: {{ .Values.database.url | quote }}
+  DB_USER: {{ .Values.database.user | quote }}
+  REDIS_HOST: {{ .Values.redis.host | quote }}
+  REDIS_PORT: {{ .Values.redis.port | quote }}
+  JOBRUNR_REDIS_HOST: {{ .Values.redis.host | quote }}
+  JOBRUNR_REDIS_PORT: {{ .Values.redis.port | quote }}
+  KAFKA_ENABLED: {{ .Values.app.kafkaEnabled | quote }}
+  APP_DOMAIN_NAME: {{ .Values.app.domainName | quote }}
+  LOG_DIR: {{ .Values.app.logDir | quote }}

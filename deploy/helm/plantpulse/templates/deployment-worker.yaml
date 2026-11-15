@@ -1,0 +1,62 @@
+{{- if .Values.worker.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "plantpulse.fullname" . }}-worker
+  labels:
+    {{- include "plantpulse.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "plantpulse.worker.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "plantpulse.worker.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: plantpulse-worker
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.worker.serverPort | int }}
+            - name: dashboard
+              containerPort: {{ .Values.worker.dashboardPort | int }}
+          env:
+            - name: PLANTPULSE_ROLE
+              value: {{ .Values.worker.role | quote }}
+            - name: SERVER_PORT
+              value: {{ .Values.worker.serverPort | quote }}
+            - name: JOBRUNR_BACKGROUND_JOB_SERVER_ENABLED
+              value: "true"
+            - name: JOBRUNR_DASHBOARD_ENABLED
+              value: "true"
+            - name: JOBRUNR_DASHBOARD_PORT
+              value: {{ .Values.worker.dashboardPort | quote }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "plantpulse.configMapName" . }}
+            - secretRef:
+                name: {{ include "plantpulse.secretName" . }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: {{ .Values.worker.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.worker.readinessProbe.periodSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: {{ .Values.worker.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.worker.livenessProbe.periodSeconds }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+{{- end }}

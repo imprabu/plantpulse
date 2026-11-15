@@ -1,0 +1,106 @@
+# Shared defaults. Override per env with values-dev.yaml / values-staging.yaml / values-production.yaml
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Create the release namespace if it does not exist (useful for local minikube)
+createNamespace: false
+
+image:
+  repository: ghcr.io/OWNER/plantpulse
+  tag: staging
+  pullPolicy: Always
+
+imagePullSecrets: []
+  # - name: ghcr-secret
+
+# Per-env: set database.url in values-<env>.yaml
+database:
+  url: jdbc:postgresql://host.minikube.internal:5432/plantpulse_accounts
+  user: plantpulse
+
+# Per-env: set redis.host in values-<env>.yaml
+redis:
+  host: host.minikube.internal
+  port: "6379"
+
+app:
+  domainName: localhost
+  kafkaEnabled: "false"
+  logDir: /app/logs
+
+# Non-committed secrets — override via -f secrets.local.yaml or --set
+# Do not put real production secrets in git.
+secrets:
+  create: true
+  dbPassword: plantpulse
+  jwtSecret: replace-with-long-secret-at-least-32-chars
+  passwordKey: replace-me
+  channelAuthKeyV1: replace-me
+  channelAuthKeyV2: replace-me
+  sendgridApiKey: disabled
+  # existingSecret: plantpulse-env  # set create:false and use an existing Secret instead
+
+api:
+  enabled: true
+  replicaCount: 1
+  role: api
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  readinessProbe:
+    initialDelaySeconds: 40
+    periodSeconds: 10
+  livenessProbe:
+    initialDelaySeconds: 60
+    periodSeconds: 20
+
+worker:
+  enabled: true
+  replicaCount: 1
+  role: worker
+  serverPort: "8081"
+  dashboardPort: "8000"
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  readinessProbe:
+    initialDelaySeconds: 40
+    periodSeconds: 10
+  livenessProbe:
+    initialDelaySeconds: 60
+    periodSeconds: 20
+
+service:
+  api:
+    type: ClusterIP
+    port: 8080
+    nodePort: null
+  worker:
+    type: ClusterIP
+    port: 8081
+    dashboardPort: 8000
+    nodePort: null
+    dashboardNodePort: null
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: plantpulse.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  # - secretName: plantpulse-tls
+  #   hosts:
+  #     - plantpulse.example.com

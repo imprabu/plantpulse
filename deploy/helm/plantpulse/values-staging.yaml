@@ -1,0 +1,55 @@
+# Staging — local minikube (same as dev for now; keep in sync until they diverge)
+# Postgres and Redis run outside the cluster. Change database.url / redis.host as needed.
+
+image:
+  repository: ghcr.io/OWNER/plantpulse
+  tag: staging
+  pullPolicy: Always
+
+# Uncomment if GHCR package is private:
+# imagePullSecrets:
+#   - name: ghcr-secret
+
+# Configurable per environment
+database:
+  url: jdbc:postgresql://host.minikube.internal:5432/plantpulse_accounts
+  user: plantpulse
+
+redis:
+  host: host.minikube.internal
+  port: "6379"
+
+app:
+  domainName: localhost
+  kafkaEnabled: "false"
+
+service:
+  api:
+    type: NodePort
+    port: 8080
+    nodePort: 30080
+  worker:
+    type: ClusterIP
+    port: 8081
+    dashboardPort: 8000
+
+ingress:
+  enabled: false
+
+api:
+  enabled: true
+  replicaCount: 1
+
+worker:
+  enabled: true
+  replicaCount: 1
+
+# Local placeholders — override with -f secrets.local.yaml for real values
+secrets:
+  create: true
+  dbPassword: plantpulse
+  jwtSecret: replace-with-long-secret-at-least-32-chars
+  passwordKey: replace-me
+  channelAuthKeyV1: replace-me
+  channelAuthKeyV2: replace-me
+  sendgridApiKey: disabled

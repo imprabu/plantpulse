@@ -18,3 +18,4 @@ envVariables_staging
 test-cookies.txt
 *.pem
 *.key
+deploy/helm/plantpulse/secrets.local.yaml

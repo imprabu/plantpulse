@@ -1,0 +1,26 @@
+{{- if .Values.worker.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "plantpulse.fullname" . }}-worker
+  labels:
+    {{- include "plantpulse.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  type: {{ .Values.service.worker.type }}
+  selector:
+    {{- include "plantpulse.worker.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.worker.port }}
+      targetPort: http
+      {{- if and (eq .Values.service.worker.type "NodePort") .Values.service.worker.nodePort }}
+      nodePort: {{ .Values.service.worker.nodePort }}
+      {{- end }}
+    - name: dashboard
+      port: {{ .Values.service.worker.dashboardPort }}
+      targetPort: dashboard
+      {{- if and (eq .Values.service.worker.type "NodePort") .Values.service.worker.dashboardNodePort }}
+      nodePort: {{ .Values.service.worker.dashboardNodePort }}
+      {{- end }}
+{{- end }}

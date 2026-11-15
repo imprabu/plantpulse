@@ -1,0 +1,66 @@
+# Production — cloud-agnostic placeholders (fill hosts/image before deploy)
+# Postgres and Redis are external managed services. Chart does not deploy them.
+
+image:
+  repository: ghcr.io/OWNER/plantpulse
+  tag: production
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+  # - name: ghcr-secret
+
+# Configurable per environment — replace CHANGE_ME with real endpoints
+database:
+  url: jdbc:postgresql://CHANGE_ME:5432/plantpulse_accounts
+  user: plantpulse
+
+redis:
+  host: CHANGE_ME
+  port: "6379"
+
+app:
+  domainName: plantpulse.app
+  kafkaEnabled: "false"
+
+service:
+  api:
+    type: ClusterIP
+    port: 8080
+  worker:
+    type: ClusterIP
+    port: 8081
+    dashboardPort: 8000
+
+# Enable and set host/TLS when an Ingress controller is available
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: api.plantpulse.app
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  # - secretName: plantpulse-tls
+  #   hosts:
+  #     - api.plantpulse.app
+
+api:
+  enabled: true
+  replicaCount: 2
+
+worker:
+  enabled: true
+  replicaCount: 1
+
+# Prefer secrets.create: false + existingSecret in real prod, or External Secrets later
+secrets:
+  create: true
+  dbPassword: CHANGE_ME
+  jwtSecret: CHANGE_ME
+  passwordKey: CHANGE_ME
+  channelAuthKeyV1: CHANGE_ME
+  channelAuthKeyV2: CHANGE_ME
+  sendgridApiKey: CHANGE_ME
+  # existingSecret: plantpulse-env

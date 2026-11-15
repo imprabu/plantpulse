@@ -1,0 +1,6 @@
+apiVersion: v2
+name: plantpulse
+description: PlantPulse IAM API and JobRunr worker
+type: application
+version: 0.1.0
+appVersion: "0.0.1"
