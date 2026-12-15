@@ -45,6 +45,7 @@ api:
   enabled: true
   replicaCount: 1
   role: api
+  serverPort: "3000"
   resources:
     requests:
       cpu: 250m
@@ -82,7 +83,7 @@ worker:
 service:
   api:
     type: ClusterIP
-    port: 8080
+    port: 3000
     nodePort: null
   worker:
     type: ClusterIP

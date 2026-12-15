@@ -21,6 +21,7 @@ public class JobRunrProperties {
     private QueueConfig bulkAccountSync = new QueueConfig();
     private QueueConfig userEventPublish = new QueueConfig();
     private QueueConfig membershipEventPublish = new QueueConfig();
+    private QueueConfig bulkAction = new QueueConfig();
     private RedisConfig redis = new RedisConfig();
     private DashboardConfig dashboard = new DashboardConfig();
 
@@ -86,6 +87,14 @@ public class JobRunrProperties {
 
     public void setMembershipEventPublish(QueueConfig membershipEventPublish) {
         this.membershipEventPublish = membershipEventPublish;
+    }
+
+    public QueueConfig getBulkAction() {
+        return bulkAction;
+    }
+
+    public void setBulkAction(QueueConfig bulkAction) {
+        this.bulkAction = bulkAction;
     }
 
     public RedisConfig getRedis() {

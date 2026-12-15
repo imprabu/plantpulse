@@ -1,0 +1,58 @@
+code: PLANT_MONITORING
+version: 1
+extends: _base
+name: Plant monitoring (STP/WTP)
+description: Effluent and water quality analysers with PCB reporting
+icon: factory
+enabled: true
+terminology:
+  en:
+    group: { singular: Site, plural: Sites }
+    device: { singular: Device, plural: Devices }
+    dashboardTitle: Fleet health
+    appTagline: STP/WTP monitoring
+    emptyGroups: "No {groups.lower} yet"
+    emptyDevices: "No {devices.lower} yet"
+groupKinds:
+  - { code: PLANT, label: Plant }
+  - { code: STP, label: STP }
+  - { code: WTP, label: WTP }
+  - { code: LAB, label: Lab }
+metrics:
+  - { key: cod, label: COD, unit: mg/L, aggregate: avg, rollup: true }
+  - { key: bod, label: BOD, unit: mg/L, aggregate: avg, rollup: true }
+  - { key: tss, label: TSS, unit: mg/L, aggregate: avg, rollup: true }
+  - { key: ph, label: pH, unit: pH, aggregate: avg, rollup: true }
+  - { key: nh4_n, label: NH4-N, unit: mg/L, aggregate: avg, rollup: true }
+  - { key: residual_chlorine, label: Residual chlorine, unit: mg/L, aggregate: avg, rollup: true }
+  - { key: turbidity, label: Turbidity, unit: NTU, aggregate: avg, rollup: true }
+  - { key: conductivity, label: Conductivity, unit: uS/cm, aggregate: avg, rollup: true }
+deviceTypes:
+  - code: HORIBA_STP
+    label: Horiba STP analyser
+    io:
+      - { parameter: COD, metric: cod, ingestColumn: cod }
+      - { parameter: BOD, metric: bod, ingestColumn: bod }
+      - { parameter: TSS, metric: tss, ingestColumn: tss }
+      - { parameter: pH, metric: ph, ingestColumn: ph }
+      - { parameter: NH4-N, metric: nh4_n, ingestColumn: nh4_n }
+  - code: HORIBA_WTP
+    label: Horiba WTP analyser
+    io:
+      - { parameter: Residual_Chlorine, metric: residual_chlorine, ingestColumn: residual_chlorine }
+      - { parameter: Turbidity, metric: turbidity, ingestColumn: turbidity }
+      - { parameter: pH, metric: ph, ingestColumn: ph }
+      - { parameter: Conductivity, metric: conductivity, ingestColumn: conductivity }
+  - { code: GATEWAY, label: Gateway }
+dashboard:
+  widgets:
+    - { id: latest, type: latestValues, title: Latest readings, size: full, metrics: [cod, bod, tss, ph] }
+    - { id: inventory, type: deviceInventory, title: Device inventory, size: full }
+measurements:
+  defaultMetrics: [cod, ph]
+reports:
+  - { id: compliance, type: aggregateSummary, name: Daily Compliance Summary, description: "Per-parameter min / avg / max vs. discharge limits.", metrics: [cod, bod, tss, ph, nh4_n], aggregation: [min, avg, max], period: P1D }
+integrations:
+  connectors: [CUSTOM_REST, PCB_ODAMS]
+seed:
+  sample: { groups: 1, devicesPerGroup: 1, groupKind: STP, deviceType: HORIBA_STP }

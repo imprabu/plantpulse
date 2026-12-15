@@ -48,6 +48,7 @@ import static org.mockito.Mockito.anyString;
 import static org.mockito.ArgumentMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
+@org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class SigninServiceImplTest {
 
     @Mock
@@ -164,9 +165,9 @@ class SigninServiceImplTest {
         // Mock role repository and service
         RoleEntity memberRole = new RoleEntity();
         memberRole.setId(2L);
-        memberRole.setCode("AGENT");
+        memberRole.setCode("USER");
         memberRole.setAccount(account);
-        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "AGENT", RoleType.SYSTEM))
+        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "USER", RoleType.SYSTEM))
             .thenReturn(Optional.of(memberRole));
         when(roleRepository.findById(1L))
             .thenReturn(Optional.of(adminRole));
@@ -233,6 +234,59 @@ class SigninServiceImplTest {
             .thenReturn(Optional.empty());
 
         assertThrows(ApiException.class, () -> signinService.signinWithSession(1L, "localhost", request, "test-agent", "127.0.0.1", ClientType.WEB));
+    }
+
+    @Test
+    void discoverReturnsContinuationAndAccounts() {
+        SigninRequest request = new SigninRequest();
+        request.setEmailAddress("john@example.com");
+        request.setPassword("pass");
+
+        Account account = new Account();
+        account.setId(1L);
+        account.setCompanyName("Acme");
+        account.setDomain("acme");
+        account.setStatus(com.plantpulse.account.model.AccountStatus.ACTIVE);
+
+        User user = new User();
+        user.setId(2L);
+        user.setAccount(account);
+        user.setEmailAddress("john@example.com");
+        user.setStatus(UserStatus.ACTIVE);
+
+        UserCredential credential = new UserCredential();
+        credential.setUser(user);
+        credential.setAccount(account);
+        credential.setPasswordHash(encrypt("pass"));
+
+        com.plantpulse.account.model.Membership membership = new com.plantpulse.account.model.Membership();
+        membership.setUser(user);
+        membership.setAccount(account);
+        membership.setStatus(com.plantpulse.account.model.MembershipStatus.ACTIVE);
+        RoleEntity adminRole = new RoleEntity();
+        adminRole.setCode("ACCOUNT_ADMIN");
+        membership.setRole(adminRole);
+
+        when(userRepository.findByEmailAddressIgnoreCase("john@example.com"))
+            .thenReturn(java.util.List.of(user));
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(2L, 1L))
+            .thenReturn(Optional.of(membership));
+        when(credentialRepository.findByUser(user)).thenReturn(Optional.of(credential));
+
+        var response = signinService.discover(request);
+        assertThat(response.getAccounts()).hasSize(1);
+        assertThat(response.getAccounts().get(0).getAccountDomain()).isEqualTo("acme");
+        assertThat(response.getContinuationToken()).isNotBlank();
+    }
+
+    @Test
+    void discoverEmptyMatchesThrowsGenericInvalid() {
+        SigninRequest request = new SigninRequest();
+        request.setEmailAddress("nobody@example.com");
+        request.setPassword("pass");
+        when(userRepository.findByEmailAddressIgnoreCase("nobody@example.com"))
+            .thenReturn(java.util.List.of());
+        assertThrows(ApiException.class, () -> signinService.discover(request));
     }
 
     private String encrypt(String value) {

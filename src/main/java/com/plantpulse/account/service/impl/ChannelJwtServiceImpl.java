@@ -32,19 +32,10 @@ public class ChannelJwtServiceImpl implements ChannelJwtService {
         try {
             // DEBUG: Log the loaded keys and token being validated
             Map<String, String> versionedKeys = channelAuthConfig.getKeys();
-            System.out.println("=== DEBUG: Loaded versioned keys: " + versionedKeys);
-            System.out.println("=== DEBUG: Keys size: " + versionedKeys.size());
-            System.out.println("=== DEBUG: Available key versions: " + versionedKeys.keySet());
-            System.out.println("=== DEBUG: Validating token: " + token.substring(0, Math.min(50, token.length())) + "...");
-            
-            logger.info("DEBUG: Loaded versioned keys: {}", versionedKeys);
-            logger.info("DEBUG: Keys size: {}", versionedKeys.size());
-            logger.info("DEBUG: Available key versions: {}", versionedKeys.keySet());
-            logger.info("DEBUG: Validating token: {}", token.substring(0, Math.min(50, token.length())) + "...");
-            
+            logger.debug("Validating channel JWT against key versions {}", versionedKeys.keySet());
+
             if (versionedKeys.isEmpty()) {
-                System.out.println("=== ERROR: No versioned keys loaded from configuration!");
-                logger.error("ERROR: No versioned keys loaded from configuration!");
+                logger.error("No channel authentication keys loaded from configuration");
                 throw new RuntimeException("No channel authentication keys configured");
             }
             
@@ -64,10 +55,7 @@ public class ChannelJwtServiceImpl implements ChannelJwtService {
                 try {
                     String keyVersion = keyEntry.getKey();
                     String secretKey = keyEntry.getValue();
-                    
-                    // DEBUG: Log each key attempt
-                    logger.info("DEBUG: Trying key version: {} with secret: {}", keyVersion, secretKey.substring(0, Math.min(20, secretKey.length())) + "...");
-                    
+
                     SecretKey key = Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
                     claims = Jwts.parser()
                             .verifyWith(key)

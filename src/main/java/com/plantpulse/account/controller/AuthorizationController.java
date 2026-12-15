@@ -109,12 +109,12 @@ public class AuthorizationController {
                 request.getPrivilegeCode()
         );
 
-        if (authorized && (request.getSiteId() != null || request.getSiteCode() != null)) {
-            authorized = authorizationService.hasSiteAccess(
+        if (authorized && (request.getGroupId() != null || request.getGroupCode() != null)) {
+            authorized = authorizationService.hasGroupAccess(
                     request.getUserId(),
                     request.getAccountId(),
-                    request.getSiteId(),
-                    request.getSiteCode()
+                    request.getGroupId(),
+                    request.getGroupCode()
             );
         }
         

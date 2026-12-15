@@ -11,7 +11,7 @@ import com.plantpulse.account.model.Product;
 import com.plantpulse.account.model.User;
 import com.plantpulse.account.model.AccountStatus;
 import com.plantpulse.account.model.MembershipStatus;
-import com.plantpulse.account.model.SiteScopeMode;
+import com.plantpulse.account.model.GroupScopeMode;
 import com.plantpulse.account.model.PlanType;
 import com.plantpulse.account.model.RoleEntity;
 import com.plantpulse.account.model.UserStatus;
@@ -21,6 +21,8 @@ import com.plantpulse.account.repository.OrganizationRepository;
 import com.plantpulse.account.repository.ProductRepository;
 import com.plantpulse.account.repository.RoleRepository;
 import com.plantpulse.account.repository.UserRepository;
+import com.plantpulse.account.bundle.BundleDefinition;
+import com.plantpulse.account.bundle.BundleRegistry;
 import com.plantpulse.account.service.CacheService;
 import com.plantpulse.account.service.SignupService;
 import com.plantpulse.account.service.cache.IProductCacheService;
@@ -76,6 +78,12 @@ public class SignupServiceImpl implements SignupService {
 
     @Autowired
     private com.plantpulse.account.service.NotificationService notificationService;
+
+    @Autowired
+    private BundleRegistry bundleRegistry;
+
+    @Autowired
+    private com.plantpulse.account.bundle.BundleSeedService bundleSeedService;
 
     @Value("${signup.common.email.providers:gmail.com,yahoo.com,outlook.com,yandex.com,rediff.com,zoho.com}")
     private String commonEmailProvidersConfig;
@@ -170,6 +178,10 @@ public class SignupServiceImpl implements SignupService {
             org.setStatus(OrganizationStatus.ACTIVE);
             organizationRepository.save(org);
 
+            BundleDefinition bundle = bundleRegistry.find(request.getBundleType())
+                    .orElseThrow(() -> new ApiException("error.bundle.unknown",
+                            String.valueOf(request.getBundleType())));
+
             Account account = new Account();
             account.setOrganization(org);
             account.setProduct(product);
@@ -179,7 +191,10 @@ public class SignupServiceImpl implements SignupService {
             account.setIndustryType(request.getIndustryType());
             account.setCompanyName(request.getCompanyName());
             account.setRegion(request.getRegion());
+            account.setBundleType(bundle.code());
+            account.setBundleVersion(bundle.version());
             accountRepository.save(account);
+            bundleSeedService.seedAccount(account.getId(), bundle);
 
             User user = new User();
             user.setAccount(account);
@@ -203,7 +218,7 @@ public class SignupServiceImpl implements SignupService {
             membership.setAccount(account);
             membership.setUser(user);
             membership.setRole(accountAdminRole);
-            membership.setSiteScopeMode(SiteScopeMode.ALL_SITES);
+            membership.setGroupScopeMode(GroupScopeMode.ALL_GROUPS);
             membership.setStatus(MembershipStatus.ACTIVE);
             membershipRepository.save(membership);
             logger.debug("✅ [SIGNUP] ACCOUNT_ADMIN membership created. Membership ID: {}", membership.getId());

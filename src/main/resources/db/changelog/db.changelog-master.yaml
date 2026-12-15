@@ -41,3 +41,31 @@ databaseChangeLog:
       file: db/changelog/20251208-create-activation-tokens.yaml
   - include:
       file: db/changelog/20260326-plantpulse-sites-roles.yaml
+  - include:
+      file: db/changelog/20260327-plantpulse-devices-io.yaml
+  - include:
+      file: db/changelog/20260328-plantpulse-integrations.yaml
+  - include:
+      file: db/changelog/20260329-seed-demo-account.yaml
+  - include:
+      file: db/changelog/20260330-site-kinds-address.yaml
+  - include:
+      file: db/changelog/20260331-device-custom-fields.yaml
+  - include:
+      file: db/changelog/20260401-role-manage-privilege.yaml
+  - include:
+      file: db/changelog/20260410-site-archive-purge.yaml
+  - include:
+      file: db/changelog/20260412-bulk-jobs.yaml
+  - include:
+      file: db/changelog/20260413-site-operational-status.yaml
+  - include:
+      file: db/changelog/20260415-generic-group-rename.yaml
+  - include:
+      file: db/changelog/20260416-account-bundle-type.yaml
+  - include:
+      file: db/changelog/20260417-groups-uk-account-code-status.yaml
+  - include:
+      file: db/changelog/20260418-devices-uk-group-code-status.yaml
+  - include:
+      file: db/changelog/20260419-drop-unused-module-tables.yaml

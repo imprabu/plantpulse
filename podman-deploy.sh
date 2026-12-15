@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start PlantPulse stack with Podman Compose (postgres + redis + app).
+# Start PlantPulse stack with Podman Compose (redis + app). Postgres is host-local.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -33,9 +33,9 @@ echo "[1/2] Building and starting PlantPulse stack..."
 
 echo "[2/2] Waiting for health..."
 for i in $(seq 1 90); do
-  if curl -sf http://127.0.0.1:8080/actuator/health >/dev/null 2>&1; then
-    echo "PlantPulse is up: http://127.0.0.1:8080"
-    echo "Swagger: http://127.0.0.1:8080/swagger-ui.html"
+  if curl -sf http://127.0.0.1:3000/actuator/health >/dev/null 2>&1; then
+    echo "PlantPulse is up: http://127.0.0.1:3000"
+    echo "Swagger: http://127.0.0.1:3000/swagger-ui.html"
     echo "Logs: ${COMPOSE[*]} logs -f plantpulse"
     exit 0
   fi

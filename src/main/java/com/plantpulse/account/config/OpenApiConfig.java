@@ -50,11 +50,11 @@ import org.springframework.context.annotation.Configuration;
     ),
     servers = {
         @Server(
-            url = "http://localhost:8080",
+            url = "http://localhost:3000",
             description = "Local development server (default)"
         ),
         @Server(
-            url = "http://127.0.0.1:8080",
+            url = "http://127.0.0.1:3000",
             description = "Local development server (IP address)"
         ),
         @Server(

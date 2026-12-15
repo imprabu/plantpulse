@@ -3,26 +3,26 @@ export type RoleCode = "ACCOUNT_ADMIN" | "ADMIN" | "USER";
 export type DeviceType = "GATEWAY" | "SERVER" | "HARNESS" | "ANALYSER";
 export type DeviceStatus = "ACTIVE" | "STALE" | "OFFLINE";
 
-export interface Site { id: string; code: string; name: string; timezone: string; status: "ACTIVE" | "ARCHIVED"; kind: string }
+export interface Site { id: string; code: string; name: string; timezone: string; status: "ACTIVE" | "ARCHIVED"; kind: string; address?: string | undefined; description?: string | undefined }
 export interface Param { key: string; label: string; unit: string; warn: number; crit: number; base: number; amp: number; dir?: "high" | "low" }
 export interface SignalProfile { code: string; name: string; domain: string; version: string; params: Param[] }
-export interface Device { id: string; name: string; model: string; type: DeviceType; siteCode: string; parentId?: string; profile: string; status: DeviceStatus; lastSeenMin: number; address?: string; protocol?: string }
+export interface Device { id: string; name: string; model: string; type: DeviceType; siteCode: string; parentId?: string | undefined; profile: string; status: DeviceStatus; lastSeenMin: number; address?: string | undefined; protocol?: string | undefined }
 export interface Member { id: string; name: string; email: string; role: RoleCode; siteCodes: string[] | "ALL"; status: "ACTIVE" | "INVITED" }
 
 export const TENANT = { companyName: "Acme Plant Monitoring", accountDomain: "acmeplantmonitoring886" };
 
-export const ROLES: Record<RoleCode, { name: string; privileges: string[]; scope: "ALL_SITES" | "SELECTED"; siteCodes: string[]; user: string; email: string }> = {
+export const ROLES: Record<RoleCode, { name: string; privileges: string[]; scope: "ALL_GROUPS" | "SELECTED"; siteCodes: string[]; user: string; email: string }> = {
   ACCOUNT_ADMIN: {
-    name: "Account Admin", scope: "ALL_SITES", siteCodes: [], user: "Priya Raman", email: "priya@acme.io",
-    privileges: ["account.settings", "member.invite", "member.invite.admin", "member.manage", "site.create", "site.update", "site.view", "device.provision", "device.view", "measurement.read", "measurement.export"],
+    name: "Account Admin", scope: "ALL_GROUPS", siteCodes: [], user: "Priya Raman", email: "priya@acme.io",
+    privileges: ["account.settings", "member.invite", "member.invite.admin", "member.manage", "group.create", "group.update", "group.status", "group.archive", "group.view", "device.provision", "device.view", "measurement.read", "measurement.export"],
   },
   ADMIN: {
     name: "Admin", scope: "SELECTED", siteCodes: ["PLANT-01", "PLANT-02"], user: "Arjun Mehta", email: "arjun@acme.io",
-    privileges: ["member.invite", "site.view", "device.provision", "device.view", "measurement.read", "measurement.export"],
+    privileges: ["member.invite", "group.view", "device.provision", "device.view", "measurement.read", "measurement.export"],
   },
   USER: {
     name: "User", scope: "SELECTED", siteCodes: ["PLANT-01"], user: "Kavya Iyer", email: "kavya@acme.io",
-    privileges: ["site.view", "device.view", "measurement.read"],
+    privileges: ["group.view", "device.view", "measurement.read"],
   },
 };
 

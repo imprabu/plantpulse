@@ -25,7 +25,7 @@ class ErrorResponseTest {
         String error = "Bad Request";
         String message = "Invalid credentials";
         String code = "error.signin.invalid";
-        String path = "/account/signin";
+        String path = "/accounts/signin";
 
         // When
         ErrorResponse response = ErrorResponse.builder()
@@ -56,7 +56,7 @@ class ErrorResponseTest {
             .error("Bad Request")
             .message("Invalid credentials")
             .code("error.signin.invalid")
-            .path("/account/signin")
+            .path("/accounts/signin")
             .build();
 
         // When
@@ -68,7 +68,7 @@ class ErrorResponseTest {
         assertThat(json).contains("\"error\":\"Bad Request\"");
         assertThat(json).contains("\"message\":\"Invalid credentials\"");
         assertThat(json).contains("\"code\":\"error.signin.invalid\"");
-        assertThat(json).contains("\"path\":\"/account/signin\"");
+        assertThat(json).contains("\"path\":\"/accounts/signin\"");
     }
 
     @Test
@@ -81,7 +81,7 @@ class ErrorResponseTest {
                 "error": "Internal Server Error",
                 "message": "An unexpected error occurred",
                 "code": "error.internal",
-                "path": "/account/signup"
+                "path": "/accounts/signup"
             }
             """;
 
@@ -94,7 +94,7 @@ class ErrorResponseTest {
         assertThat(response.getError()).isEqualTo("Internal Server Error");
         assertThat(response.getMessage()).isEqualTo("An unexpected error occurred");
         assertThat(response.getCode()).isEqualTo("error.internal");
-        assertThat(response.getPath()).isEqualTo("/account/signup");
+        assertThat(response.getPath()).isEqualTo("/accounts/signup");
     }
 
     @Test
@@ -127,7 +127,7 @@ class ErrorResponseTest {
             .error("Bad Request")
             .message("Invalid credentials")
             .code("error.signin.invalid")
-            .path("/account/signin")
+            .path("/accounts/signin")
             .build();
 
         // When
@@ -139,7 +139,7 @@ class ErrorResponseTest {
         assertThat(toString).contains("error=Bad Request");
         assertThat(toString).contains("message=Invalid credentials");
         assertThat(toString).contains("code=error.signin.invalid");
-        assertThat(toString).contains("path=/account/signin");
+        assertThat(toString).contains("path=/accounts/signin");
     }
 
     @Test
@@ -152,7 +152,7 @@ class ErrorResponseTest {
             .error("Bad Request")
             .message("Invalid credentials")
             .code("error.signin.invalid")
-            .path("/account/signin")
+            .path("/accounts/signin")
             .build();
 
         ErrorResponse response2 = ErrorResponse.builder()
@@ -161,7 +161,7 @@ class ErrorResponseTest {
             .error("Bad Request")
             .message("Invalid credentials")
             .code("error.signin.invalid")
-            .path("/account/signin")
+            .path("/accounts/signin")
             .build();
 
         ErrorResponse response3 = ErrorResponse.builder()
@@ -170,7 +170,7 @@ class ErrorResponseTest {
             .error("Internal Server Error")
             .message("Unexpected error")
             .code("error.internal")
-            .path("/account/signup")
+            .path("/accounts/signup")
             .build();
 
         // When & Then
@@ -189,7 +189,7 @@ class ErrorResponseTest {
             .error("Bad Request")
             .message("Invalid credentials")
             .code("error.signin.invalid")
-            .path("/account/signin")
+            .path("/accounts/signin")
             .build();
 
         // When

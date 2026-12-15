@@ -61,12 +61,25 @@ public class Account {
     @Column(name = "region")
     private String region;
 
+    /** Vertical bundle code from classpath bundles (e.g. PLANT_MONITORING). */
+    @Column(name = "bundle_type", nullable = false, length = 64)
+    private String bundleType = "PLANT_MONITORING";
+
+    @Column(name = "bundle_version")
+    private Integer bundleVersion = 1;
+
     @Convert(converter = OffsetDateTimeStringConverter.class)
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
 
     @PrePersist
     public void prePersist() {
+        if (bundleType == null || bundleType.isBlank()) {
+            bundleType = "PLANT_MONITORING";
+        }
+        if (bundleVersion == null) {
+            bundleVersion = 1;
+        }
         updatedAt = OffsetDateTime.now();
     }
 

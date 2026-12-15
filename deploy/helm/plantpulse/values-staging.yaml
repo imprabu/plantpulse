@@ -26,7 +26,7 @@ app:
 service:
   api:
     type: NodePort
-    port: 8080
+    port: 3000
     nodePort: 30080
   worker:
     type: ClusterIP

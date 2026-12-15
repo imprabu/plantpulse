@@ -12,15 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteImport } from './routes/_console'
 import { Route as ActivateRouteImport } from './routes/activate'
+import { Route as SelectAccountRouteImport } from './routes/select-account'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as ConsoleArchiveRouteImport } from './routes/_console.archive'
 import { Route as ConsoleDashboardRouteImport } from './routes/_console.dashboard'
 import { Route as ConsoleDevicesRouteImport } from './routes/_console.devices'
+import { Route as ConsoleGroupsRouteImport } from './routes/_console.groups'
 import { Route as ConsoleIntegrationsRouteImport } from './routes/_console.integrations'
 import { Route as ConsoleMeasurementsRouteImport } from './routes/_console.measurements'
 import { Route as ConsoleMembersRouteImport } from './routes/_console.members'
 import { Route as ConsoleReportsRouteImport } from './routes/_console.reports'
 import { Route as ConsoleSettingsRouteImport } from './routes/_console.settings'
 import { Route as ConsoleSitesRouteImport } from './routes/_console.sites'
+import { Route as AuthHandoffRouteImport } from './routes/auth.handoff'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -36,10 +40,20 @@ const ActivateRoute = ActivateRouteImport.update({
   path: '/activate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SelectAccountRoute = SelectAccountRouteImport.update({
+  id: '/select-account',
+  path: '/select-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ConsoleArchiveRoute = ConsoleArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
+  getParentRoute: () => ConsoleRoute,
 } as any)
 const ConsoleDashboardRoute = ConsoleDashboardRouteImport.update({
   id: '/dashboard',
@@ -49,6 +63,11 @@ const ConsoleDashboardRoute = ConsoleDashboardRouteImport.update({
 const ConsoleDevicesRoute = ConsoleDevicesRouteImport.update({
   id: '/devices',
   path: '/devices',
+  getParentRoute: () => ConsoleRoute,
+} as any)
+const ConsoleGroupsRoute = ConsoleGroupsRouteImport.update({
+  id: '/groups',
+  path: '/groups',
   getParentRoute: () => ConsoleRoute,
 } as any)
 const ConsoleIntegrationsRoute = ConsoleIntegrationsRouteImport.update({
@@ -81,96 +100,127 @@ const ConsoleSitesRoute = ConsoleSitesRouteImport.update({
   path: '/sites',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const AuthHandoffRoute = AuthHandoffRouteImport.update({
+  id: '/auth/handoff',
+  path: '/auth/handoff',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activate': typeof ActivateRoute
+  '/select-account': typeof SelectAccountRoute
   '/signup': typeof SignupRoute
+  '/archive': typeof ConsoleArchiveRoute
   '/dashboard': typeof ConsoleDashboardRoute
   '/devices': typeof ConsoleDevicesRoute
+  '/groups': typeof ConsoleGroupsRoute
   '/integrations': typeof ConsoleIntegrationsRoute
   '/measurements': typeof ConsoleMeasurementsRoute
   '/members': typeof ConsoleMembersRoute
   '/reports': typeof ConsoleReportsRoute
   '/settings': typeof ConsoleSettingsRoute
   '/sites': typeof ConsoleSitesRoute
+  '/auth/handoff': typeof AuthHandoffRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activate': typeof ActivateRoute
+  '/select-account': typeof SelectAccountRoute
   '/signup': typeof SignupRoute
+  '/archive': typeof ConsoleArchiveRoute
   '/dashboard': typeof ConsoleDashboardRoute
   '/devices': typeof ConsoleDevicesRoute
+  '/groups': typeof ConsoleGroupsRoute
   '/integrations': typeof ConsoleIntegrationsRoute
   '/measurements': typeof ConsoleMeasurementsRoute
   '/members': typeof ConsoleMembersRoute
   '/reports': typeof ConsoleReportsRoute
   '/settings': typeof ConsoleSettingsRoute
   '/sites': typeof ConsoleSitesRoute
+  '/auth/handoff': typeof AuthHandoffRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_console': typeof ConsoleRouteWithChildren
   '/activate': typeof ActivateRoute
+  '/select-account': typeof SelectAccountRoute
   '/signup': typeof SignupRoute
+  '/_console/archive': typeof ConsoleArchiveRoute
   '/_console/dashboard': typeof ConsoleDashboardRoute
   '/_console/devices': typeof ConsoleDevicesRoute
+  '/_console/groups': typeof ConsoleGroupsRoute
   '/_console/integrations': typeof ConsoleIntegrationsRoute
   '/_console/measurements': typeof ConsoleMeasurementsRoute
   '/_console/members': typeof ConsoleMembersRoute
   '/_console/reports': typeof ConsoleReportsRoute
   '/_console/settings': typeof ConsoleSettingsRoute
   '/_console/sites': typeof ConsoleSitesRoute
+  '/auth/handoff': typeof AuthHandoffRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/activate'
+    | '/select-account'
     | '/signup'
+    | '/archive'
     | '/dashboard'
     | '/devices'
+    | '/groups'
     | '/integrations'
     | '/measurements'
     | '/members'
     | '/reports'
     | '/settings'
     | '/sites'
+    | '/auth/handoff'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/activate'
+    | '/select-account'
     | '/signup'
+    | '/archive'
     | '/dashboard'
     | '/devices'
+    | '/groups'
     | '/integrations'
     | '/measurements'
     | '/members'
     | '/reports'
     | '/settings'
     | '/sites'
+    | '/auth/handoff'
   id:
     | '__root__'
     | '/'
     | '/_console'
     | '/activate'
+    | '/select-account'
     | '/signup'
+    | '/_console/archive'
     | '/_console/dashboard'
     | '/_console/devices'
+    | '/_console/groups'
     | '/_console/integrations'
     | '/_console/measurements'
     | '/_console/members'
     | '/_console/reports'
     | '/_console/settings'
     | '/_console/sites'
+    | '/auth/handoff'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRoute: typeof ConsoleRouteWithChildren
   ActivateRoute: typeof ActivateRoute
+  SelectAccountRoute: typeof SelectAccountRoute
   SignupRoute: typeof SignupRoute
+  AuthHandoffRoute: typeof AuthHandoffRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -196,12 +246,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ActivateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/select-account': {
+      id: '/select-account'
+      path: '/select-account'
+      fullPath: '/select-account'
+      preLoaderRoute: typeof SelectAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup': {
       id: '/signup'
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_console/archive': {
+      id: '/_console/archive'
+      path: '/archive'
+      fullPath: '/archive'
+      preLoaderRoute: typeof ConsoleArchiveRouteImport
+      parentRoute: typeof ConsoleRoute
     }
     '/_console/dashboard': {
       id: '/_console/dashboard'
@@ -215,6 +279,13 @@ declare module '@tanstack/react-router' {
       path: '/devices'
       fullPath: '/devices'
       preLoaderRoute: typeof ConsoleDevicesRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
+    '/_console/groups': {
+      id: '/_console/groups'
+      path: '/groups'
+      fullPath: '/groups'
+      preLoaderRoute: typeof ConsoleGroupsRouteImport
       parentRoute: typeof ConsoleRoute
     }
     '/_console/integrations': {
@@ -259,12 +330,21 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleSitesRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/auth/handoff': {
+      id: '/auth/handoff'
+      path: '/auth/handoff'
+      fullPath: '/auth/handoff'
+      preLoaderRoute: typeof AuthHandoffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface ConsoleRouteChildren {
+  ConsoleArchiveRoute: typeof ConsoleArchiveRoute
   ConsoleDashboardRoute: typeof ConsoleDashboardRoute
   ConsoleDevicesRoute: typeof ConsoleDevicesRoute
+  ConsoleGroupsRoute: typeof ConsoleGroupsRoute
   ConsoleIntegrationsRoute: typeof ConsoleIntegrationsRoute
   ConsoleMeasurementsRoute: typeof ConsoleMeasurementsRoute
   ConsoleMembersRoute: typeof ConsoleMembersRoute
@@ -274,8 +354,10 @@ interface ConsoleRouteChildren {
 }
 
 const ConsoleRouteChildren: ConsoleRouteChildren = {
+  ConsoleArchiveRoute: ConsoleArchiveRoute,
   ConsoleDashboardRoute: ConsoleDashboardRoute,
   ConsoleDevicesRoute: ConsoleDevicesRoute,
+  ConsoleGroupsRoute: ConsoleGroupsRoute,
   ConsoleIntegrationsRoute: ConsoleIntegrationsRoute,
   ConsoleMeasurementsRoute: ConsoleMeasurementsRoute,
   ConsoleMembersRoute: ConsoleMembersRoute,
@@ -291,7 +373,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRoute: ConsoleRouteWithChildren,
   ActivateRoute: ActivateRoute,
+  SelectAccountRoute: SelectAccountRoute,
   SignupRoute: SignupRoute,
+  AuthHandoffRoute: AuthHandoffRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

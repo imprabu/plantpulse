@@ -6,14 +6,10 @@ import com.plantpulse.account.dto.ActivationTokenResponse;
 import com.plantpulse.account.exception.ApiException;
 import com.plantpulse.account.model.ActivationToken;
 import com.plantpulse.account.model.User;
-import com.plantpulse.account.repository.AccountRepository;
 import com.plantpulse.account.repository.UserRepository;
 import com.plantpulse.account.service.ActivationService;
 import com.plantpulse.account.service.ActivationTokenService;
-import com.plantpulse.account.model.Account;
-import com.plantpulse.account.model.AccountStatus;
 import com.plantpulse.account.util.LoggingUtils;
-import com.plantpulse.account.util.DomainHelper;
 import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.Optional;
@@ -41,18 +37,13 @@ public class ActivationController {
 
     private final ActivationService activationService;
     private final MessageSource messageSource;
-    private final AccountRepository accountRepository;
-    private final DomainHelper domainHelper;
     private final ActivationTokenService activationTokenService;
     private final UserRepository userRepository;
 
-    public ActivationController(ActivationService activationService, MessageSource messageSource, 
-                                AccountRepository accountRepository, DomainHelper domainHelper,
+    public ActivationController(ActivationService activationService, MessageSource messageSource,
                                 ActivationTokenService activationTokenService, UserRepository userRepository) {
         this.activationService = activationService;
         this.messageSource = messageSource;
-        this.accountRepository = accountRepository;
-        this.domainHelper = domainHelper;
         this.activationTokenService = activationTokenService;
         this.userRepository = userRepository;
     }
@@ -115,40 +106,31 @@ public class ActivationController {
                                            @RequestParam(name = "token", required = false) String token) {
         ServletRequestAttributes attr = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
         
-        Long accountId;
-        
-        // If token is provided, use it to get accountId and validate
-        if (token != null && !token.trim().isEmpty()) {
-            LoggingUtils.logBusinessOperation(logger, "TOKEN_BASED_ACTIVATION", "STARTED", "token", "***");
-            
-            ActivationToken activationToken = activationTokenService.validateAndConsumeToken(token);
-            if (activationToken == null) {
-                LoggingUtils.logSecurityEvent(logger, "INVALID_ACTIVATION_TOKEN", "FAILED", "token", "***");
-                throw new ApiException("error.activation.token.invalid");
-            }
-            
-            // Verify email matches
-            if (!activationToken.getEmailAddress().equalsIgnoreCase(request.getEmailAddress())) {
-                LoggingUtils.logSecurityEvent(logger, "ACTIVATION_EMAIL_MISMATCH", "FAILED", 
-                    "tokenEmail", activationToken.getEmailAddress(), 
-                    "requestEmail", request.getEmailAddress());
-                throw new ApiException("error.activation.email.mismatch");
-            }
-            
-            accountId = activationToken.getAccountId();
-            LoggingUtils.logBusinessOperation(logger, "TOKEN_BASED_ACTIVATION", "VALIDATED", 
-                "accountId", accountId, "emailAddress", request.getEmailAddress());
-        } else {
-            // Traditional domain-based activation
-            String domain = domainHelper.extractSubdomainFromServerName(attr.getRequest());
-            
-            Optional<Account> accountOpt = accountRepository.findByDomainAndStatus(domain, AccountStatus.ACTIVE);
-            if (accountOpt.isEmpty()) {
-                throw new ApiException("error.account.notfound");
-            }
-            
-            accountId = accountOpt.get().getId();
+        // The emailed token is the only proof of ownership; Host-based activation would let anyone
+        // set a password (or create an Account Admin) on any tenant.
+        if (token == null || token.trim().isEmpty()) {
+            LoggingUtils.logSecurityEvent(logger, "ACTIVATION_WITHOUT_TOKEN", "FAILED",
+                "emailAddress", request.getEmailAddress());
+            throw new ApiException("error.activation.token.invalid");
         }
+        LoggingUtils.logBusinessOperation(logger, "TOKEN_BASED_ACTIVATION", "STARTED", "token", "***");
+
+        ActivationToken activationToken = activationTokenService.validateAndConsumeToken(token);
+        if (activationToken == null) {
+            LoggingUtils.logSecurityEvent(logger, "INVALID_ACTIVATION_TOKEN", "FAILED", "token", "***");
+            throw new ApiException("error.activation.token.invalid");
+        }
+
+        if (!activationToken.getEmailAddress().equalsIgnoreCase(request.getEmailAddress())) {
+            LoggingUtils.logSecurityEvent(logger, "ACTIVATION_EMAIL_MISMATCH", "FAILED",
+                "tokenEmail", activationToken.getEmailAddress(),
+                "requestEmail", request.getEmailAddress());
+            throw new ApiException("error.activation.email.mismatch");
+        }
+
+        Long accountId = activationToken.getAccountId();
+        LoggingUtils.logBusinessOperation(logger, "TOKEN_BASED_ACTIVATION", "VALIDATED",
+            "accountId", accountId, "emailAddress", request.getEmailAddress());
         
         // Get locale from request (Spring's LocaleResolver handles Accept-Language header properly)
         Locale locale = attr.getRequest().getLocale();

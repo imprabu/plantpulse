@@ -1,0 +1,107 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260412-bulk-jobs
+      author: plantpulse
+      comment: Generic bulk operations (any entity type) — progress and per-item results for async runs
+      changes:
+        - createTable:
+            tableName: bulk_jobs
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: requested_by_user_id
+                  type: BIGINT
+              - column:
+                  name: entity_type
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: JSONB
+              - column:
+                  name: target_ids
+                  type: JSONB
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: processed
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: succeeded
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: failed
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: skipped
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: results
+                  type: JSONB
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: started_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: finished_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - createIndex:
+            tableName: bulk_jobs
+            indexName: idx_bulk_jobs_account_created_at
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: bulk_jobs
+            indexName: idx_bulk_jobs_account_entity_type
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: entity_type

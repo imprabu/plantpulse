@@ -46,6 +46,15 @@ class ActivationServiceImplTest {
     @Mock
     private PasswordValidator passwordValidator;
 
+    @Mock
+    private com.plantpulse.account.repository.RoleRepository roleRepository;
+
+    @Mock
+    private com.plantpulse.account.service.RoleService roleService;
+
+    @Mock
+    private com.plantpulse.account.service.NotificationService notificationService;
+
     @InjectMocks
     private ActivationServiceImpl activationService;
 
@@ -82,14 +91,14 @@ class ActivationServiceImplTest {
         Membership membership = new Membership();
         membership.setUser(existingUser);
         membership.setAccount(account);
-        membership.setRole(Role.OWNER);
+        membership.setRole(com.plantpulse.account.support.TestRoles.entity(Role.ACCOUNT_ADMIN));
         membership.setStatus(MembershipStatus.ACTIVE);
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
         when(userRepository.findByAccountIdAndEmailAddress(accountId, "john@example.com"))
             .thenReturn(Optional.of(existingUser));
         when(credentialRepository.findByUser(existingUser)).thenReturn(Optional.of(credential));
-        when(membershipRepository.findByUserIdAndAccountId(existingUser.getId(), accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(existingUser.getId(), accountId))
             .thenReturn(Optional.of(membership));
 
         activationService.activateUser(accountId, request, "US");

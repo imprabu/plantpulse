@@ -2,13 +2,14 @@ package com.plantpulse.account.service.impl;
 
 import com.plantpulse.account.dto.InviteMemberRequest;
 import com.plantpulse.account.dto.MemberResponse;
+import com.plantpulse.account.dto.GroupScopeDto;
 import com.plantpulse.account.dto.UpdateMemberRequest;
 import com.plantpulse.account.exception.ApiException;
 import com.plantpulse.account.model.Membership;
 import com.plantpulse.account.model.MembershipStatus;
-import com.plantpulse.account.model.MembershipSite;
-import com.plantpulse.account.model.Site;
-import com.plantpulse.account.model.SiteScopeMode;
+import com.plantpulse.account.model.MembershipGroup;
+import com.plantpulse.account.model.Group;
+import com.plantpulse.account.model.GroupScopeMode;
 import com.plantpulse.account.model.Role;
 import com.plantpulse.account.model.RoleEntity;
 import com.plantpulse.account.model.User;
@@ -16,8 +17,8 @@ import com.plantpulse.account.model.UserStatus;
 import com.plantpulse.account.repository.MembershipRepository;
 import com.plantpulse.account.repository.AccountRepository;
 import com.plantpulse.account.repository.RoleRepository;
-import com.plantpulse.account.repository.SiteRepository;
-import com.plantpulse.account.repository.MembershipSiteRepository;
+import com.plantpulse.account.repository.GroupRepository;
+import com.plantpulse.account.repository.MembershipGroupRepository;
 import com.plantpulse.account.repository.SessionRepository;
 import com.plantpulse.account.repository.UserRepository;
 import com.plantpulse.account.domain.BatchJobType;
@@ -49,8 +50,8 @@ public class MembershipServiceImpl implements MembershipService {
     private final MembershipRepository membershipRepository;
     private final AccountRepository accountRepository;
     private final RoleRepository roleRepository;
-    private final SiteRepository siteRepository;
-    private final MembershipSiteRepository membershipSiteRepository;
+    private final GroupRepository groupRepository;
+    private final MembershipGroupRepository membershipGroupRepository;
     private final AuthorizationService authorizationService;
     private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
@@ -64,22 +65,22 @@ public class MembershipServiceImpl implements MembershipService {
     public MembershipServiceImpl(MembershipRepository membershipRepository, 
                                  AccountRepository accountRepository, 
                                  RoleRepository roleRepository,
-                                 SiteRepository siteRepository,
-                                 MembershipSiteRepository membershipSiteRepository,
+                                 GroupRepository groupRepository,
+                                 MembershipGroupRepository membershipGroupRepository,
                                  AuthorizationService authorizationService,
                                  SessionRepository sessionRepository,
                                  UserRepository userRepository,
                                  ActivationTokenService activationTokenService,
                                  JobQueueService jobQueueService,
                                  com.plantpulse.account.service.SessionService sessionService,
-                                 @Value("${sendgrid.activation.url.base:http://localhost:8080}") String activationUrlBase,
+                                 @Value("${sendgrid.activation.url.base:http://localhost:3000}") String activationUrlBase,
                                  @Value("${app.domain.name:localhost}") String appDomainName,
                                  @Value("${sendgrid.template.invite:d-1a30d9f5fae34831a2b91698ad4eca2c}") String inviteTemplateId) {
         this.membershipRepository = membershipRepository;
         this.accountRepository = accountRepository;
         this.roleRepository = roleRepository;
-        this.siteRepository = siteRepository;
-        this.membershipSiteRepository = membershipSiteRepository;
+        this.groupRepository = groupRepository;
+        this.membershipGroupRepository = membershipGroupRepository;
         this.authorizationService = authorizationService;
         this.sessionRepository = sessionRepository;
         this.userRepository = userRepository;
@@ -122,9 +123,7 @@ public class MembershipServiceImpl implements MembershipService {
                 throw new ApiException("error.authorization", "User context not found");
             }
             
-            // Check authorization - user needs user.read privilege to list members
-            // For channel requests, this check is automatically skipped in AuthorizationService
-            if (!authorizationService.hasPrivilege(actorUserId, accountId, "user.read")) {
+            if (!hasAnyPrivilege(actorUserId, accountId, "user.read", "member.manage", "member.invite")) {
                 logger.warn("User {} does not have permission to list members in account {}", actorUserId, accountId);
                 throw new ApiException("error.authorization", "Insufficient permissions to list members");
             }
@@ -132,10 +131,8 @@ public class MembershipServiceImpl implements MembershipService {
         
         ensureAccountProduct(accountId);
         
-        // Get all memberships for the account
         List<Membership> memberships = membershipRepository.findByAccountId(accountId);
         
-        // Get last active times for all users in this account
         List<Object[]> lastActiveTimes = sessionRepository.findLastActiveTimesByAccountId(accountId);
         Map<Long, OffsetDateTime> lastActiveMap = new HashMap<>();
         for (Object[] row : lastActiveTimes) {
@@ -145,25 +142,7 @@ public class MembershipServiceImpl implements MembershipService {
         }
         
         return memberships.stream()
-            .map(m -> {
-                RoleEntity role = m.getRole();
-                Long userId = m.getUser().getId();
-                
-                return MemberResponse.builder()
-                    .userId(userId)
-                    .emailAddress(m.getUser().getEmailAddress())
-                    .firstName(m.getUser().getFirstName())
-                    .lastName(m.getUser().getLastName())
-                    .roleId(role != null ? role.getId() : null)
-                    .roleCode(role != null ? role.getCode() : null)
-                    .roleName(role != null ? role.getName() : null)
-                    .status(m.getStatus())
-                    .lastActiveAt(lastActiveMap.get(userId))
-                    .twoFactorEnabled(false) // Placeholder - 2FA not implemented yet
-                    .invitedAt(m.getStatus() == MembershipStatus.INVITED ? m.getCreatedAt() : null)
-                    .invitedBy(m.getInvitedBy() != null ? m.getInvitedBy().getId() : null)
-                    .build();
-            })
+            .map(m -> toMemberResponse(m, lastActiveMap.get(m.getUser().getId())))
             .collect(Collectors.toList());
     }
 
@@ -176,8 +155,7 @@ public class MembershipServiceImpl implements MembershipService {
             throw new ApiException("error.authorization", "User context not found");
         }
         
-        // Use Casbin to check if user has permission to update members
-        if (!authorizationService.hasPrivilege(actorUserId, accountId, "user.update")) {
+        if (!hasAnyPrivilege(actorUserId, accountId, "user.update", "member.manage")) {
             logger.warn("User {} does not have permission to update members in account {}", actorUserId, accountId);
             throw new ApiException("error.authorization", "Insufficient permissions to update member");
         }
@@ -190,36 +168,37 @@ public class MembershipServiceImpl implements MembershipService {
         if (request.getRoleId() != null) {
             RoleEntity role = roleRepository.findById(request.getRoleId())
                 .orElseThrow(() -> new ApiException("error.role.notfound"));
+            if (role.getAccount() == null || !role.getAccount().getId().equals(accountId)) {
+                throw new ApiException("error.role.notfound");
+            }
             membership.setRole(role);
         }
         if (request.getStatus() != null) {
             membership.setStatus(request.getStatus());
         }
+
+        RoleEntity effectiveRole = membership.getRole();
+        String roleCode = effectiveRole != null ? effectiveRole.getCode() : null;
+        if (request.getGroupScopeMode() != null || request.getGroupIds() != null) {
+            applyGroupScope(membership, accountId, roleCode, request.getGroupScopeMode(), request.getGroupIds());
+        } else if (request.getRoleId() != null) {
+            // Role change without explicit sites — enforce ACCOUNT_ADMIN ALL_GROUPS
+            if (Role.ACCOUNT_ADMIN.getCode().equals(roleCode)) {
+                membership.setGroupScopeMode(GroupScopeMode.ALL_GROUPS);
+                clearMembershipGroups(membership.getId());
+            }
+        }
+
         membershipRepository.save(membership);
 
-        // Cache invalidation is now handled automatically by CacheInvalidationEntityListener
-        
-        // Invalidate all sessions for the user whose membership was changed
-        // This ensures they re-authenticate with updated permissions
         try {
             sessionService.invalidateAllUserSessions(targetUserId);
             logger.info("Invalidated all sessions for user {} after membership update in account {}", targetUserId, accountId);
         } catch (Exception e) {
             logger.error("Failed to invalidate sessions for user {} after membership update: {}", targetUserId, e.getMessage(), e);
-            // Don't fail the membership update if session invalidation fails
         }
 
-        RoleEntity role = membership.getRole();
-        return MemberResponse.builder()
-            .userId(membership.getUser().getId())
-            .emailAddress(membership.getUser().getEmailAddress())
-            .firstName(membership.getUser().getFirstName())
-            .lastName(membership.getUser().getLastName())
-            .roleId(role != null ? role.getId() : null)
-            .roleCode(role != null ? role.getCode() : null)
-            .roleName(role != null ? role.getName() : null)
-            .status(membership.getStatus())
-            .build();
+        return toMemberResponse(membership, null);
     }
 
     @Override
@@ -230,8 +209,7 @@ public class MembershipServiceImpl implements MembershipService {
             throw new ApiException("error.authorization", "User context not found");
         }
         
-        // Check authorization
-        if (!authorizationService.hasPrivilege(actorUserId, accountId, "user.invite")) {
+        if (!hasAnyPrivilege(actorUserId, accountId, "user.invite", "member.invite", "member.manage")) {
             logger.warn("User {} does not have permission to invite members in account {}", actorUserId, accountId);
             throw new ApiException("error.authorization", "Insufficient permissions to invite member");
         }
@@ -287,27 +265,26 @@ public class MembershipServiceImpl implements MembershipService {
 
         String roleCode = role.getCode();
         if (Role.ACCOUNT_ADMIN.getCode().equals(roleCode)) {
-            membership.setSiteScopeMode(SiteScopeMode.ALL_SITES);
+            membership.setGroupScopeMode(GroupScopeMode.ALL_GROUPS);
         } else if (Role.ADMIN.getCode().equals(roleCode) || Role.USER.getCode().equals(roleCode)) {
-            if (request.getSiteIds() == null || request.getSiteIds().isEmpty()) {
-                throw new ApiException("error.site.required", "siteIds required for ADMIN and USER invites");
+            if (request.getGroupIds() == null || request.getGroupIds().isEmpty()) {
+                throw new ApiException("error.group.required", "groupIds required for ADMIN and USER invites");
             }
-            membership.setSiteScopeMode(SiteScopeMode.SELECTED);
+            membership.setGroupScopeMode(GroupScopeMode.SELECTED);
         } else {
-            membership.setSiteScopeMode(SiteScopeMode.SELECTED);
+            membership.setGroupScopeMode(GroupScopeMode.SELECTED);
         }
 
         membership = membershipRepository.save(membership);
 
-        if (membership.getSiteScopeMode() == SiteScopeMode.SELECTED && request.getSiteIds() != null) {
-            for (String siteIdStr : request.getSiteIds()) {
-                java.util.UUID siteUuid = java.util.UUID.fromString(siteIdStr);
-                Site site = siteRepository.findByIdAndAccountId(siteUuid, accountId)
-                    .orElseThrow(() -> new ApiException("error.site.notfound", siteIdStr));
-                MembershipSite msLink = new MembershipSite();
+        if (membership.getGroupScopeMode() == GroupScopeMode.SELECTED && request.getGroupIds() != null) {
+            for (Long groupId : request.getGroupIds()) {
+                Group group = groupRepository.findByIdAndAccountId(groupId, accountId)
+                    .orElseThrow(() -> new ApiException("error.group.notfound", String.valueOf(groupId)));
+                MembershipGroup msLink = new MembershipGroup();
                 msLink.setMembership(membership);
-                msLink.setSite(site);
-                membershipSiteRepository.save(msLink);
+                msLink.setGroup(group);
+                membershipGroupRepository.save(msLink);
             }
         }
         
@@ -324,24 +301,24 @@ public class MembershipServiceImpl implements MembershipService {
             
             // Extract port if present in base URL (for local development)
             String port = "";
-            if (activationUrlBase.contains(":8080") || activationUrlBase.contains(":80") || activationUrlBase.contains(":443")) {
-                String baseHost = activationUrlBase.replace("http://", "").replace("https://", "").split("/")[0];
-                if (baseHost.contains(":")) {
-                    port = ":" + baseHost.substring(baseHost.indexOf(":") + 1);
-                }
+            String baseHost = activationUrlBase.replace("http://", "").replace("https://", "").split("/")[0];
+            if (baseHost.contains(":")) {
+                port = ":" + baseHost.substring(baseHost.indexOf(":") + 1);
             }
             
             // Construct URL as subdomain.domain format
             String activationUrl;
             if ("localhost".equals(appDomainName)) {
-                // Local development: http://{subdomain}.localhost:8080
+                // Local development: http://{subdomain}.localhost:3000
                 activationUrl = String.format("%s%s.%s%s/activate?token=%s", 
-                    protocol, domain, appDomainName, port.isEmpty() ? ":8080" : port, activationToken.getToken());
+                    protocol, domain, appDomainName, port.isEmpty() ? ":3000" : port, activationToken.getToken());
             } else {
                 // Production: https://{subdomain}.{domain}
                 activationUrl = String.format("%s%s.%s/activate?token=%s", 
                     protocol, domain, appDomainName, activationToken.getToken());
             }
+
+            logger.info("Generated invite activation URL (before send): {}", activationUrl);
             
             // Prepare template data for invite email with activation link
             Map<String, Object> templateData = new HashMap<>();
@@ -369,21 +346,10 @@ public class MembershipServiceImpl implements MembershipService {
             // Don't fail the invite if notification fails - log and continue
         }
         
-        // Build response
-        return MemberResponse.builder()
-            .userId(membership.getUser().getId())
-            .emailAddress(membership.getUser().getEmailAddress())
-            .firstName(membership.getUser().getFirstName())
-            .lastName(membership.getUser().getLastName())
-            .roleId(role.getId())
-            .roleCode(role.getCode())
-            .roleName(role.getName())
-            .status(membership.getStatus())
-            .lastActiveAt(null)
-            .twoFactorEnabled(false)
-            .invitedAt(membership.getCreatedAt())
-            .invitedBy(actorUserId)
-            .build();
+        MemberResponse response = toMemberResponse(membership, null);
+        response.setInvitedBy(actorUserId);
+        response.setInvitedAt(membership.getCreatedAt());
+        return response;
     }
     
     @Override
@@ -394,8 +360,7 @@ public class MembershipServiceImpl implements MembershipService {
             throw new ApiException("error.authorization", "User context not found");
         }
         
-        // Check authorization
-        if (!authorizationService.hasPrivilege(actorUserId, accountId, "user.update")) {
+        if (!hasAnyPrivilege(actorUserId, accountId, "user.update", "member.manage")) {
             logger.warn("User {} does not have permission to remove members in account {}", actorUserId, accountId);
             throw new ApiException("error.authorization", "Insufficient permissions to remove member");
         }
@@ -408,10 +373,9 @@ public class MembershipServiceImpl implements MembershipService {
         
         // Prevent removing ORG_ADMIN members (or require special privilege)
         RoleEntity role = membership.getRole();
-        if (role != null && "ORG_ADMIN".equals(role.getCode())) {
-            // Check if this is the last ORG_ADMIN
+        if (role != null && Role.fromCode(role.getCode()) == Role.ACCOUNT_ADMIN) {
             long orgAdminCount = membershipRepository.findByAccountId(accountId).stream()
-                .filter(m -> m.getRole() != null && "ORG_ADMIN".equals(m.getRole().getCode()))
+                .filter(m -> m.getRole() != null && Role.fromCode(m.getRole().getCode()) == Role.ACCOUNT_ADMIN)
                 .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
                 .count();
             if (orgAdminCount <= 1) {
@@ -434,6 +398,84 @@ public class MembershipServiceImpl implements MembershipService {
         }
         
         logger.info("User {} removed from account {}", userId, accountId);
+    }
+
+    private boolean hasAnyPrivilege(Long userId, Long accountId, String... codes) {
+        for (String code : codes) {
+            if (authorizationService.hasPrivilege(userId, accountId, code)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private MemberResponse toMemberResponse(Membership m, OffsetDateTime lastActive) {
+        RoleEntity role = m.getRole();
+        return MemberResponse.builder()
+            .userId(m.getUser().getId())
+            .emailAddress(m.getUser().getEmailAddress())
+            .firstName(m.getUser().getFirstName())
+            .lastName(m.getUser().getLastName())
+            .roleId(role != null ? role.getId() : null)
+            .roleCode(role != null ? role.getCode() : null)
+            .roleName(role != null ? role.getName() : null)
+            .status(m.getStatus())
+            .lastActiveAt(lastActive)
+            .twoFactorEnabled(false)
+            .invitedAt(m.getStatus() == MembershipStatus.INVITED ? m.getCreatedAt() : null)
+            .invitedBy(m.getInvitedBy() != null ? m.getInvitedBy().getId() : null)
+            .groupScope(buildGroupScope(m))
+            .build();
+    }
+
+    private GroupScopeDto buildGroupScope(Membership membership) {
+        GroupScopeMode mode = membership.getGroupScopeMode() != null
+            ? membership.getGroupScopeMode()
+            : GroupScopeMode.SELECTED;
+        if (mode == GroupScopeMode.ALL_GROUPS) {
+            return GroupScopeDto.builder().mode(GroupScopeMode.ALL_GROUPS.name()).build();
+        }
+        List<MembershipGroup> links = membershipGroupRepository.findByMembershipIdWithGroup(membership.getId());
+        return GroupScopeDto.builder()
+            .mode(GroupScopeMode.SELECTED.name())
+            .groupIds(links.stream().map(ms -> ms.getGroup().getId()).collect(Collectors.toList()))
+            .groupCodes(links.stream().map(ms -> ms.getGroup().getCode()).collect(Collectors.toList()))
+            .build();
+    }
+
+    private void applyGroupScope(Membership membership, Long accountId, String roleCode,
+                                String modeRaw, List<Long> groupIds) {
+        if (Role.ACCOUNT_ADMIN.getCode().equals(roleCode)) {
+            membership.setGroupScopeMode(GroupScopeMode.ALL_GROUPS);
+            clearMembershipGroups(membership.getId());
+            return;
+        }
+        GroupScopeMode mode = modeRaw != null
+            ? GroupScopeMode.valueOf(modeRaw.trim().toUpperCase())
+            : GroupScopeMode.SELECTED;
+        if (mode == GroupScopeMode.ALL_GROUPS) {
+            // Non–account-admin cannot have ALL_GROUPS
+            mode = GroupScopeMode.SELECTED;
+        }
+        if (groupIds == null || groupIds.isEmpty()) {
+            throw new ApiException("error.group.required", "groupIds required for SELECTED scope");
+        }
+        membership.setGroupScopeMode(mode);
+        clearMembershipGroups(membership.getId());
+        for (Long groupId : groupIds) {
+            Group group = groupRepository.findByIdAndAccountId(groupId, accountId)
+                .orElseThrow(() -> new ApiException("error.group.notfound", String.valueOf(groupId)));
+            MembershipGroup msLink = new MembershipGroup();
+            msLink.setMembership(membership);
+            msLink.setGroup(group);
+            membershipGroupRepository.save(msLink);
+        }
+    }
+
+    private void clearMembershipGroups(Long membershipId) {
+        for (MembershipGroup ms : membershipGroupRepository.findByMembershipId(membershipId)) {
+            membershipGroupRepository.delete(ms);
+        }
     }
 
     private void ensureAccountProduct(Long accountId) {

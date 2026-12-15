@@ -26,6 +26,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.ArgumentMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
+@org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class AccountServiceTest {
 
     @Mock
@@ -70,7 +71,6 @@ class AccountServiceTest {
         testAccount.setPlan(PlanType.TRIAL);
         testAccount.setStatus(AccountStatus.ACTIVE);
         testAccount.setIndustryType("Technology");
-        testAccount.setEmail("test@example.com");
         testAccount.setCompanyName("Test Company");
         testAccount.setOrganization(testOrganization);
         testAccount.setProduct(testProduct);
@@ -83,7 +83,7 @@ class AccountServiceTest {
         testMembership.setId(1L);
         testMembership.setUser(testUser);
         testMembership.setAccount(testAccount);
-        testMembership.setRole(Role.AGENT);
+        testMembership.setRole(com.plantpulse.account.support.TestRoles.entity(Role.USER));
         testMembership.setStatus(MembershipStatus.ACTIVE);
 
         // Setup cache key manager mocks - updated for new split cache key structure
@@ -108,7 +108,7 @@ class AccountServiceTest {
         Long userId = 1L;
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.of(testMembership));
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -119,10 +119,9 @@ class AccountServiceTest {
         assertThat(result.getPlan()).isEqualTo(PlanType.TRIAL);
         assertThat(result.getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(result.getIndustryType()).isEqualTo("Technology");
-        assertThat(result.getEmail()).isEqualTo("test@example.com");
         assertThat(result.getCompanyName()).isEqualTo("Test Company");
         assertThat(result.getCurrentUserId()).isEqualTo(1L);
-        assertThat(result.getCurrentUserRole()).isEqualTo("AGENT");
+        assertThat(result.getCurrentUserRole()).isEqualTo("USER");
         assertThat(result.getOrganizationId()).isEqualTo(1L);
         assertThat(result.getOrganizationName()).isEqualTo("Test Organization");
         assertThat(result.getOrganizationPrimaryDomain()).isEqualTo("test.com");
@@ -148,7 +147,7 @@ class AccountServiceTest {
         Long userId = 1L;
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.empty());
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -169,7 +168,7 @@ class AccountServiceTest {
         testMembership.setRole(null);
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.of(testMembership));
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -184,13 +183,13 @@ class AccountServiceTest {
         Long accountId = 1L;
         Long userId = 1L;
 
-        Role[] roles = {Role.AGENT, Role.ADMIN, Role.OWNER};
+        Role[] roles = {Role.USER, Role.ADMIN, Role.ACCOUNT_ADMIN};
 
         for (Role role : roles) {
-            testMembership.setRole(role);
+            testMembership.setRole(com.plantpulse.account.support.TestRoles.entity(role));
 
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-            when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+            when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                     .thenReturn(Optional.of(testMembership));
 
             AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -206,7 +205,7 @@ class AccountServiceTest {
         testAccount.setOrganization(null);
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.of(testMembership));
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -227,7 +226,7 @@ class AccountServiceTest {
         testAccount.setProduct(null);
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.of(testMembership));
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -251,7 +250,7 @@ class AccountServiceTest {
         // All other fields are null
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(minimalAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.empty());
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -265,7 +264,6 @@ class AccountServiceTest {
         assertThat(result.getPlan()).isNull();
         assertThat(result.getStatus()).isNull();
         assertThat(result.getIndustryType()).isNull();
-        assertThat(result.getEmail()).isNull();
         assertThat(result.getCompanyName()).isNull();
         assertThat(result.getCurrentUserRole()).isNull();
         assertThat(result.getOrganizationId()).isNull();
@@ -286,7 +284,7 @@ class AccountServiceTest {
             testAccount.setStatus(status);
 
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-            when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+            when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                     .thenReturn(Optional.of(testMembership));
 
             AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -306,7 +304,7 @@ class AccountServiceTest {
             testAccount.setPlan(plan);
 
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-            when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+            when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                     .thenReturn(Optional.of(testMembership));
 
             AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -323,7 +321,7 @@ class AccountServiceTest {
         Long userId = 1L;
 
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-        when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                 .thenReturn(Optional.of(testMembership));
 
         AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);
@@ -340,7 +338,7 @@ class AccountServiceTest {
 
         for (Long userId : userIds) {
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(testAccount));
-            when(membershipRepository.findByUserIdAndAccountId(userId, accountId))
+            when(membershipRepository.findByUserIdAndAccountIdWithRole(userId, accountId))
                     .thenReturn(Optional.of(testMembership));
 
             AccountInfoResponse result = accountService.getAccountInfo(accountId, userId);

@@ -3,11 +3,12 @@ package com.plantpulse.account.service.impl;
 import com.plantpulse.account.config.RedisCasbinAdapter;
 import com.plantpulse.account.model.Membership;
 import com.plantpulse.account.model.Role;
-import com.plantpulse.account.model.Site;
-import com.plantpulse.account.model.SiteScopeMode;
+import com.plantpulse.account.model.Group;
+import com.plantpulse.account.model.GroupScopeMode;
+import com.plantpulse.account.model.GroupStatus;
 import com.plantpulse.account.repository.MembershipRepository;
-import com.plantpulse.account.repository.MembershipSiteRepository;
-import com.plantpulse.account.repository.SiteRepository;
+import com.plantpulse.account.repository.MembershipGroupRepository;
+import com.plantpulse.account.repository.GroupRepository;
 import com.plantpulse.account.service.AuthorizationService;
 import com.plantpulse.account.service.CasbinPolicyCacheService;
 import org.casbin.jcasbin.main.Enforcer;
@@ -16,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -37,8 +39,8 @@ public class AuthorizationServiceImpl implements AuthorizationService {
     private final RedisCasbinAdapter redisCasbinAdapter;
     private final CasbinPolicyCacheService policyCacheService;
     private final MembershipRepository membershipRepository;
-    private final MembershipSiteRepository membershipSiteRepository;
-    private final SiteRepository siteRepository;
+    private final MembershipGroupRepository membershipGroupRepository;
+    private final GroupRepository groupRepository;
     
     // Per-account enforcer cache
     private final ConcurrentHashMap<Long, Enforcer> enforcerCache = new ConcurrentHashMap<>();
@@ -49,14 +51,14 @@ public class AuthorizationServiceImpl implements AuthorizationService {
                                    RedisCasbinAdapter redisCasbinAdapter,
                                    CasbinPolicyCacheService policyCacheService,
                                    MembershipRepository membershipRepository,
-                                   MembershipSiteRepository membershipSiteRepository,
-                                   SiteRepository siteRepository) {
+                                   MembershipGroupRepository membershipGroupRepository,
+                                   GroupRepository groupRepository) {
         this.casbinModel = casbinModel;
         this.redisCasbinAdapter = redisCasbinAdapter;
         this.policyCacheService = policyCacheService;
         this.membershipRepository = membershipRepository;
-        this.membershipSiteRepository = membershipSiteRepository;
-        this.siteRepository = siteRepository;
+        this.membershipGroupRepository = membershipGroupRepository;
+        this.groupRepository = groupRepository;
         logger.info("AuthorizationService initialized with Redis-based Casbin policy caching");
     }
     
@@ -80,7 +82,11 @@ public class AuthorizationServiceImpl implements AuthorizationService {
         
         return enforcerCache.computeIfAbsent(accountId, accId -> {
             logger.info("🔄 [AUTH-SERVICE] Creating new enforcer for account: {}", accId);
-            Enforcer accountEnforcer = new Enforcer(casbinModel, redisCasbinAdapter);
+            // Each enforcer needs its own Model: Enforcer clears and reloads its model's policies,
+            // so a shared instance lets one account's rebuild blank out checks running for others.
+            Model accountModel = new Model();
+            accountModel.loadModelFromText(casbinModel.saveModelToText());
+            Enforcer accountEnforcer = new Enforcer(accountModel, redisCasbinAdapter);
             accountEnforcer.enableAutoSave(false); // We manage policies via database
             
             // Load policies for this account (will use Redis cache if available, or load from database)
@@ -251,7 +257,8 @@ public class AuthorizationServiceImpl implements AuthorizationService {
     }
 
     @Override
-    public boolean hasSiteAccess(Long userId, Long accountId, String siteId, String siteCode) {
+    @Transactional(readOnly = true)
+    public boolean hasGroupAccess(Long userId, Long accountId, String groupId, String groupCode) {
         if (userId == null || accountId == null) {
             return false;
         }
@@ -262,26 +269,28 @@ public class AuthorizationServiceImpl implements AuthorizationService {
         if (membership.getRole() != null && Role.ACCOUNT_ADMIN.getCode().equals(membership.getRole().getCode())) {
             return true;
         }
-        if (membership.getSiteScopeMode() == SiteScopeMode.ALL_SITES) {
+        if (membership.getGroupScopeMode() == GroupScopeMode.ALL_GROUPS) {
             return true;
         }
-        Site site = null;
-        if (siteId != null && !siteId.isBlank()) {
+        Group group = null;
+        if (groupId != null && !groupId.isBlank()) {
             try {
-                site = siteRepository.findByIdAndAccountId(java.util.UUID.fromString(siteId), accountId).orElse(null);
-            } catch (IllegalArgumentException e) {
-                logger.warn("Invalid siteId UUID: {}", siteId);
+                group = groupRepository.findByIdAndAccountId(Long.valueOf(groupId), accountId).orElse(null);
+            } catch (NumberFormatException e) {
+                logger.warn("Invalid groupId: {}", groupId);
                 return false;
             }
-        } else if (siteCode != null && !siteCode.isBlank()) {
-            site = siteRepository.findByAccountIdAndCode(accountId, siteCode).orElse(null);
+        } else if (groupCode != null && !groupCode.isBlank()) {
+            group = groupRepository.findByAccountIdAndCodeAndStatus(accountId, groupCode, GroupStatus.ACTIVE)
+                    .or(() -> groupRepository.findByAccountIdAndCodeAndStatus(accountId, groupCode, GroupStatus.ARCHIVED))
+                    .orElse(null);
         }
-        if (site == null) {
+        if (group == null) {
             return false;
         }
-        java.util.UUID targetId = site.getId();
-        return membershipSiteRepository.findByMembershipIdWithSite(membership.getId()).stream()
-                .anyMatch(ms -> ms.getSite().getId().equals(targetId));
+        Long targetId = group.getId();
+        return membershipGroupRepository.findByMembershipIdWithGroup(membership.getId()).stream()
+                .anyMatch(ms -> ms.getGroup().getId().equals(targetId));
     }
 }
 

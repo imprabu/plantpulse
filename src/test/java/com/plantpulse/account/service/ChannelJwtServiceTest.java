@@ -100,13 +100,13 @@ class ChannelJwtServiceTest {
     }
 
     @Test
-    void validateChannelToken_MissingAccountId_ThrowsException() {
-        // Given
+    void validateChannelToken_MissingAccountId_AllowedForDomainLookup() {
         String token = createChannelTokenWithoutAccountId(KEY_VERSION_V1, TEST_SECRET_V1);
 
-        // When & Then
-        assertThatThrownBy(() -> channelJwtService.validateChannelToken(token))
-            .isInstanceOf(RuntimeException.class);
+        var claims = channelJwtService.validateChannelToken(token);
+
+        assertThat(claims.getAccountId()).isNull();
+        assertThat(claims.getKeyVersion()).isEqualTo(KEY_VERSION_V1);
     }
 
     @Test

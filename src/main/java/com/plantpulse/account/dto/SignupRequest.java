@@ -48,4 +48,9 @@ public class SignupRequest {
     @Size(max = 64)
     @Schema(description = "Region for the account", example = "us-east-1")
     private String region;
+
+    @NotBlank
+    @Size(max = 64)
+    @Schema(description = "Bundle type chosen at signup", example = "PLANT_MONITORING")
+    private String bundleType;
 }

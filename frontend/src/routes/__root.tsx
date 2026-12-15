@@ -8,7 +8,8 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { accountContext } from "../lib/accounts";
 
 import { SessionProvider } from "../lib/session";
 import { ThemeProvider, themeInitScript } from "../lib/theme";
@@ -122,12 +123,17 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const [hostname, setHostname] = useState(
+    () => (typeof window !== "undefined" ? window.location.hostname : ""),
+  );
+  useEffect(() => { setHostname(window.location.hostname); }, []);
+  const domain = accountContext(hostname);
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ThemeProvider>
-        <SessionProvider>
+        <SessionProvider accountDomain={domain}>
           <Outlet />
           <Toaster />
         </SessionProvider>

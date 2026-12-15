@@ -1,0 +1,94 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260410-site-device-archived-at
+      author: plantpulse
+      comment: Archive lifecycle — when a site/device was archived and whether a device was archived with its site
+      changes:
+        - addColumn:
+            tableName: sites
+            columns:
+              - column:
+                  name: archived_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - addColumn:
+            tableName: devices
+            columns:
+              - column:
+                  name: archived_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: archived_with_site
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: |
+              UPDATE sites SET archived_at = COALESCE(updated_at, created_at)
+              WHERE status = 'ARCHIVED' AND archived_at IS NULL;
+              UPDATE devices SET archived_at = COALESCE(updated_at, created_at)
+              WHERE status = 'ARCHIVED' AND archived_at IS NULL;
+        - createIndex:
+            tableName: sites
+            indexName: idx_sites_status_archived_at
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: archived_at
+
+  - changeSet:
+      id: 20260410-site-purges
+      author: plantpulse
+      comment: Tombstones for hard-deleted sites (audit + Channel consumers)
+      changes:
+        - createTable:
+            tableName: site_purges
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: site_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: site_code
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: archived_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: purged_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_codes
+                  type: TEXT
+        - createIndex:
+            tableName: site_purges
+            indexName: idx_site_purges_account_purged_at
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: purged_at

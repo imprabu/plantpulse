@@ -1,191 +1,870 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useEffect, useState } from "react";
-import { AlertTriangle, Check, ChevronRight, Copy, CornerDownRight, Download, Loader2, Plus, Trash2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Archive,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Gate, NativeSelect, PageHeader, Panel, StatusBadge, TypeBadge, meta, td, th } from "@/components/pp";
+import {
+  Gate,
+  NativeSelect,
+  PageHeader,
+  Panel,
+  StatusBadge,
+  meta,
+  td,
+  th,
+} from "@/components/pp";
+import { BulkActionBar } from "@/components/bulk/BulkActionBar";
+import { allowedActions } from "@/components/bulk/bulk";
+import { DeviceFormDialog } from "@/components/devices/DeviceFormDialog";
+import {
+  DEVICE_BULK_NOUN,
+  deviceBulkActions,
+} from "@/components/devices/deviceBulkActions";
+import {
+  deviceTypesFromBundle,
+  emptyDeviceForm,
+  type DeviceFormValues,
+} from "@/components/devices/deviceForm";
+import { formatDate } from "@/components/groups/groupForm";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { PAGE_SIZES, PaginationBar } from "@/components/ui/pagination-bar";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useSession } from "@/lib/session";
-import { PROFILES, fmtSeen, type Device, type DeviceType } from "@/lib/mock";
+import { plantpulse } from "@/lib/api/plantpulseClient";
+import { ApiError, isUnauthorized } from "@/lib/api/http";
+import type {
+  DeviceCustomFieldDef,
+  DeviceDto,
+  DeviceIoMappingDto,
+  DeviceStatusFilter,
+} from "@/lib/api/types";
+import { useSelection } from "@/lib/selection";
+import { mapDevice } from "@/lib/api/mappers";
 import { cn } from "@/lib/utils";
 
+type DevicesSearch = {
+  page?: number;
+  size?: number;
+  q?: string;
+  group?: string | undefined;
+  type?: string | undefined;
+  status?: DeviceStatusFilter | undefined;
+  view?: string | undefined;
+};
+
+const DEFAULT_PAGE_SIZE = 20;
+const STATUS_FILTERS = ["ACTIVE", "ARCHIVED"] as const;
+
 export const Route = createFileRoute("/_console/devices")({
-  head: () => meta("Devices", "Multi-type device inventory with hierarchy and provisioning."),
+  validateSearch: (s: Record<string, unknown>): DevicesSearch => {
+    const page = Number(s["page"]);
+    const size = Number(s["size"]);
+    const q = typeof s["q"] === "string" ? s["q"].trim() : "";
+    const group = typeof s["group"] === "string" ? s["group"].trim() : "";
+    const type = typeof s["type"] === "string" ? s["type"].trim() : "";
+    const view = typeof s["view"] === "string" ? s["view"].trim() : "";
+    const status = (STATUS_FILTERS as readonly unknown[]).includes(s["status"])
+      ? (s["status"] as DeviceStatusFilter)
+      : undefined;
+    return {
+      ...(Number.isInteger(page) && page > 0 ? { page } : {}),
+      ...((PAGE_SIZES as readonly number[]).includes(size) &&
+      size !== DEFAULT_PAGE_SIZE
+        ? { size }
+        : {}),
+      ...(q ? { q } : {}),
+      ...(group ? { group } : {}),
+      ...(type ? { type } : {}),
+      ...(status ? { status } : {}),
+      ...(view ? { view } : {}),
+    };
+  },
+  head: () =>
+    meta(
+      "Devices",
+      "Device registry with codes, types, groups and archive lifecycle.",
+    ),
   component: Devices,
 });
 
-function Devices() {
-  const { devices, can } = useSession();
-  const [view, setView] = useState<"tree" | "flat">("tree");
-  const [type, setType] = useState<"ALL" | DeviceType>("ALL");
-  const [open, setOpen] = useState(false);
-  const list = devices.filter((d) => type === "ALL" || d.type === type);
-  const roots = view === "tree" ? list.filter((d) => !d.parentId || !list.some((p) => p.id === d.parentId)) : list;
+const errorMessage = (e: unknown, fallback: string) =>
+  e instanceof ApiError && e.message ? e.message : fallback;
 
-  const row = (d: Device, child = false) => (
-    <tr key={d.id} className="hover:bg-muted/40">
-      <td className={td}><div className={cn("flex items-center gap-2", child && "pl-5")}>{child && <CornerDownRight className="size-3.5 text-muted-foreground" />}<div><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground">{d.model}</div></div></div></td>
-      <td className={td}><TypeBadge type={d.type} /></td>
-      <td className={cn(td, "font-mono text-xs text-primary")}>{d.siteCode}</td>
-      <td className={cn(td, "font-mono text-xs")}>{d.profile}</td>
-      <td className={cn(td, "font-mono text-xs text-muted-foreground")}>{d.protocol ? `${d.protocol} @${d.address}` : "MQTT/TLS"}</td>
-      <td className={cn(td, "font-mono text-xs text-muted-foreground")}>{fmtSeen(d.lastSeenMin)}</td>
-      <td className={td}><StatusBadge status={d.status} /></td>
-    </tr>
+function Devices() {
+  const {
+    can,
+    setDevices,
+    sites,
+    allSites,
+    authToken,
+    accountDomain,
+    t,
+    term,
+    bundle,
+  } = useSession();
+  const ctx = useMemo(
+    () => ({ token: authToken, accountDomain }),
+    [authToken, accountDomain],
+  );
+  const search = Route.useSearch();
+  const page = search.page ?? 0;
+  const size = search.size ?? DEFAULT_PAGE_SIZE;
+  const q = search.q ?? "";
+  const groupFilter = search.group ?? "";
+  const typeFilter = search.type ?? "";
+  const statusFilter = search.status;
+  const viewCode = search.view ?? "";
+  const navigate = useNavigate({ from: Route.fullPath });
+  const setSearch = useCallback(
+    (patch: DevicesSearch) =>
+      void navigate({
+        search: (prev: DevicesSearch) => {
+          const next = { ...prev, ...patch };
+          return Object.fromEntries(
+            Object.entries(next).filter(
+              ([k, v]) =>
+                v !== undefined &&
+                v !== "" &&
+                !(k === "page" && v === 0) &&
+                !(k === "size" && v === DEFAULT_PAGE_SIZE),
+            ),
+          ) as DevicesSearch;
+        },
+        replace: true,
+      }),
+    [navigate],
+  );
+
+  const [qInput, setQInput] = useState(q);
+  const [loaded, setLoaded] = useState<{
+    items: DeviceDto[];
+    total: number;
+    page: number;
+    size: number;
+  }>({ items: [], total: 0, page, size });
+  const { items: rows, total } = loaded;
+  const loadSeq = useRef(0);
+  const [loading, setLoading] = useState(true);
+  const selection = useSelection<number>(accountDomain);
+
+  const [fieldDefs, setFieldDefs] = useState<DeviceCustomFieldDef[]>([]);
+  const [allDeviceRows, setAllDeviceRows] = useState<DeviceDto[]>([]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState<"create" | "edit">("create");
+  const [formDevice, setFormDevice] = useState<DeviceDto | null>(null);
+  const [formDefaults, setFormDefaults] = useState<
+    Partial<DeviceFormValues> | undefined
+  >();
+  const [lockGroup, setLockGroup] = useState(false);
+
+  const [viewing, setViewing] = useState<DeviceDto | null>(null);
+  const [viewNonce, setViewNonce] = useState(0);
+  const [ioMappings, setIoMappings] = useState<DeviceIoMappingDto[]>([]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const closeView = useCallback(
+    () => setSearch({ view: undefined }),
+    [setSearch],
+  );
+
+  const [archiving, setArchiving] = useState<DeviceDto | null>(null);
+  const [restoring, setRestoring] = useState<DeviceDto | null>(null);
+  const [restoringNeedsGroup, setRestoringNeedsGroup] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const deviceTypes = useMemo(
+    () => deviceTypesFromBundle(bundle.deviceTypes),
+    [bundle.deviceTypes],
+  );
+  const typeLabel = (code?: string) =>
+    deviceTypes.find((t) => t.code === code)?.label ?? code ?? "";
+
+  const activeGroups = useMemo(
+    () =>
+      allSites
+        .filter((s) => (s.status ?? "ACTIVE") === "ACTIVE")
+        .map((s) => ({ id: s.id, code: s.code, name: s.name })),
+    [allSites],
+  );
+
+  const openRestore = async (d: DeviceDto) => {
+    setRestoring(d);
+    setRestoringNeedsGroup(false);
+    try {
+      const g = await plantpulse.getGroup(d.groupCode, ctx);
+      setRestoringNeedsGroup((g.status ?? "ACTIVE") === "ARCHIVED");
+    } catch {
+      // fall back to short confirm if group lookup fails
+      setRestoringNeedsGroup(false);
+    }
+  };
+
+  const loadPage = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    setLoading(true);
+    try {
+      const res = await plantpulse.listDevicesPage(
+        {
+          page,
+          size,
+          q,
+          groupCode: groupFilter || undefined,
+          deviceType: typeFilter || undefined,
+          status: statusFilter ?? "ACTIVE",
+        },
+        ctx,
+      );
+      if (seq !== loadSeq.current) return;
+      if (res.items.length === 0 && page > 0 && res.totalElements > 0) {
+        setSearch({ page: Math.max(0, res.totalPages - 1) });
+        return;
+      }
+      setLoaded({ items: res.items, total: res.totalElements, page, size });
+    } catch (e) {
+      if (seq === loadSeq.current && !isUnauthorized(e))
+        toast.error("Could not load devices from PlantPulse");
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
+  }, [ctx, page, size, q, groupFilter, typeFilter, statusFilter, setSearch]);
+
+  const loadShared = useCallback(async () => {
+    try {
+      const [devices, fields] = await Promise.all([
+        plantpulse.listDevices({}, ctx).catch(() => [] as DeviceDto[]),
+        plantpulse.listDeviceCustomFields(ctx).catch(() => [] as DeviceCustomFieldDef[]),
+      ]);
+      setAllDeviceRows(devices);
+      setDevices(devices.map(mapDevice));
+      setFieldDefs(fields);
+    } catch (e) {
+      if (!isUnauthorized(e)) toast.error("Could not load device catalog");
+    }
+  }, [ctx, setDevices]);
+
+  const reload = async () => {
+    await Promise.all([loadPage(), loadShared()]);
+  };
+
+  useEffect(() => {
+    void loadShared();
+  }, [loadShared]);
+
+  useEffect(() => {
+    void loadPage();
+  }, [loadPage]);
+
+  useEffect(() => {
+    setQInput(q);
+  }, [q]);
+
+  useEffect(() => {
+    if (qInput.trim() === q) return;
+    const t = setTimeout(() => setSearch({ q: qInput.trim(), page: 0 }), 300);
+    return () => clearTimeout(t);
+  }, [qInput, q, setSearch]);
+
+  useEffect(() => {
+    if (!viewCode) {
+      setViewing(null);
+      setIoMappings([]);
+      return;
+    }
+    let cancelled = false;
+    setViewing((prev) =>
+      prev?.deviceCode === viewCode
+        ? prev
+        : (rowsRef.current.find((r) => r.deviceCode === viewCode) ?? null),
+    );
+    plantpulse.getDevice(viewCode, ctx).then(
+      (device) => {
+        if (!cancelled) setViewing(device);
+      },
+      (e: unknown) => {
+        if (cancelled || isUnauthorized(e)) return;
+        toast.error(errorMessage(e, `Device ${viewCode} not found`));
+        closeView();
+      },
+    );
+    plantpulse.listDeviceIoMappings(viewCode, ctx).then(
+      (rows) => {
+        if (!cancelled) setIoMappings(rows);
+      },
+      () => {
+        if (!cancelled) setIoMappings([]);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [viewCode, viewNonce, ctx, closeView]);
+
+  const openCreate = (defaults?: Partial<DeviceFormValues>, lock = false) => {
+    setFormMode("create");
+    setFormDevice(null);
+    setFormDefaults(
+      defaults ??
+        emptyDeviceForm({
+          groupId: activeGroups[0]?.id ?? "",
+          deviceType: deviceTypes[0]?.code ?? "",
+        }),
+    );
+    setLockGroup(lock);
+    setFormOpen(true);
+  };
+
+  const openEdit = (d: DeviceDto) => {
+    setFormMode("edit");
+    setFormDevice(d);
+    setFormDefaults(undefined);
+    setLockGroup(false);
+    setFormOpen(true);
+  };
+
+  const confirmArchive = async () => {
+    if (!archiving) return;
+    setBusy(true);
+    try {
+      await plantpulse.archiveDevice(archiving.id, ctx);
+      toast.success(`Device ${archiving.deviceCode} archived`);
+      setArchiving(null);
+      setViewNonce((n) => n + 1);
+      await reload();
+    } catch (e) {
+      toast.error(errorMessage(e, "Archive device failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmRestore = async () => {
+    if (!restoring) return;
+    setBusy(true);
+    try {
+      const res = await plantpulse.restoreDevice(restoring.id, ctx);
+      if (res.parentGroupRestored) {
+        const n = res.affectedDeviceCount ?? 0;
+        toast.success(
+          `Device ${restoring.deviceCode} restored; ${term("group").toLowerCase()} ${res.groupCode ?? restoring.groupCode} restored${n ? ` with ${n} device${n === 1 ? "" : "s"}` : ""}`,
+        );
+      } else {
+        toast.success(`Device ${restoring.deviceCode} restored`);
+      }
+      setRestoring(null);
+      setRestoringNeedsGroup(false);
+      setViewNonce((n) => n + 1);
+      await reload();
+    } catch (e) {
+      toast.error(errorMessage(e, "Restore device failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canProvision = can("device.provision");
+  const bulkActions = useMemo(
+    () => allowedActions(deviceBulkActions(), can),
+    [can],
+  );
+  const canSelect = bulkActions.length > 0 && (statusFilter ?? "ACTIVE") === "ACTIVE";
+  const selectableRows = rows
+    .filter((d) => (d.status ?? "ACTIVE") === "ACTIVE")
+    .map((d) => ({ id: Number(d.id), label: d.deviceCode }));
+  const pageState = selection.pageState(selectableRows.map((r) => r.id));
+  const columns = canSelect ? 7 : 6;
+  const viewingArchived = (viewing?.status ?? "ACTIVE") !== "ACTIVE";
+
+  const emptyText = (() => {
+    const which =
+      statusFilter === "ARCHIVED"
+        ? "archived"
+        : statusFilter === "ACTIVE"
+          ? "active"
+          : "";
+    const noun = which
+      ? `${which} ${term("device", { plural: true, lower: true })}`
+      : term("device", { plural: true, lower: true });
+    return q ? `No ${noun} match “${q}”.` : `No ${noun}.`;
+  })();
+
+  const parentDeviceList = useMemo(
+    () =>
+      allDeviceRows.map((d) => ({
+        id: String(d.id),
+        label: d.deviceCode,
+        groupId: String(d.groupId),
+      })),
+    [allDeviceRows],
   );
 
   return (
     <>
-      <PageHeader title="Devices" sub="Gateways, servers, harnesses, analysers — anything that sends signals.">
-        <Gate ok={can("device.provision")} priv="device.provision"><Button size="sm" onClick={() => setOpen(true)}><Plus className="size-4" />Provision device</Button></Gate>
+      <PageHeader
+        title={term("device", { plural: true })}
+        sub={t("Anything that sends signals under a {group.lower}.")}
+      >
+        {canProvision && (
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            data-testid="devices-view-archived"
+          >
+            <Link to="/archive" search={{ tab: "devices" }}>
+              <Archive className="size-4" />
+              View archived
+            </Link>
+          </Button>
+        )}
+        <Gate ok={canProvision} priv="device.provision">
+          <Button
+            size="sm"
+            data-testid="devices-create"
+            onClick={() => openCreate()}
+          >
+            <Plus className="size-4" />
+            {t("Add {device.lower}")}
+          </Button>
+        </Gate>
       </PageHeader>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-md border border-border p-0.5 text-xs">
-          {(["tree", "flat"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={cn("rounded px-2.5 py-1", view === v ? "bg-accent text-foreground" : "text-muted-foreground")}>{v === "tree" ? "Hierarchy" : "Flat"}</button>)}
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {(["ALL", "GATEWAY", "ANALYSER", "SERVER", "HARNESS"] as const).map((t) => <button key={t} onClick={() => setType(t)} className={cn("rounded-sm border px-2 py-1 font-mono text-[10px] tracking-wider", type === t ? "border-primary text-primary" : "border-border text-muted-foreground")}>{t}</button>)}
-        </div>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">{list.length} devices</span>
-      </div>
       <Panel>
-        <div className="overflow-x-auto"><table className="w-full">
-          <thead className="border-b border-border"><tr>{["Device", "Type", "Site", "Profile", "Link", "Last seen", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-          <tbody className="divide-y divide-border">
-            {roots.map((d) => <Fragment key={d.id}>{row(d)}{view === "tree" && list.filter((c) => c.parentId === d.id).map((c) => row(c, true))}</Fragment>)}
-            {list.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-sm text-muted-foreground">No devices in this scope yet.</td></tr>}
-          </tbody>
-        </table></div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+          <div className="relative w-full max-w-xs">
+            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="h-8 pl-7 text-sm"
+              placeholder="Search code, model or serial"
+              aria-label={t("Search {devices.lower}")}
+              data-testid="devices-search"
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+            />
+          </div>
+          <NativeSelect
+            className="h-8 w-44 text-sm"
+            aria-label={t("Filter by {group.lower}")}
+            data-testid="devices-group-filter"
+            value={groupFilter}
+            onChange={(e) =>
+              setSearch({ group: e.target.value || undefined, page: 0 })
+            }
+          >
+            <option value="">{t("All {groups.lower}")}</option>
+            {sites.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.code} — {s.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
+            className="h-8 w-40 text-sm"
+            aria-label="Filter by type"
+            data-testid="devices-type-filter"
+            value={typeFilter}
+            onChange={(e) =>
+              setSearch({ type: e.target.value || undefined, page: 0 })
+            }
+          >
+            <option value="">All types</option>
+            {deviceTypes.map((dt) => (
+              <option key={dt.code} value={dt.code}>
+                {dt.label}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
+            className="h-8 w-36 text-sm"
+            aria-label="Filter by status"
+            data-testid="devices-status-filter"
+            value={statusFilter ?? "ACTIVE"}
+            onChange={(e) =>
+              setSearch({
+                status: (e.target.value || undefined) as
+                  | DeviceStatusFilter
+                  | undefined,
+                page: 0,
+              })
+            }
+          >
+            <option value="ACTIVE">Active</option>
+            <option value="ARCHIVED">Archived</option>
+          </NativeSelect>
+        </div>
+        {canSelect && (
+          <BulkActionBar
+            entityType="DEVICE"
+            noun={DEVICE_BULK_NOUN}
+            selection={selection}
+            actions={bulkActions}
+            ctx={ctx}
+            onDone={reload}
+          />
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full" data-testid="devices-table">
+            <thead className="border-b border-border">
+              <tr>
+                {canSelect && (
+                  <th className={cn(th, "w-8")}>
+                    <Checkbox
+                      aria-label="Select all devices on this page"
+                      data-testid="devices-select-page"
+                      disabled={selectableRows.length === 0}
+                      checked={
+                        pageState === "all"
+                          ? true
+                          : pageState === "some"
+                            ? "indeterminate"
+                            : false
+                      }
+                      onCheckedChange={(c) =>
+                        selection.setPage(
+                          selectableRows,
+                          loaded.page,
+                          c === true,
+                        )
+                      }
+                    />
+                  </th>
+                )}
+                <th className={th}>Code</th>
+                <th className={th}>Type</th>
+                <th className={th}>{term("group")}</th>
+                <th className={th}>Model</th>
+                <th className={th}>Serial</th>
+                <th className={th}>Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {loading ? (
+                <tr>
+                  <td className={td} colSpan={columns}>
+                    Loading…
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td
+                    className={cn(td, "text-muted-foreground")}
+                    colSpan={columns}
+                  >
+                    {emptyText}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((d) => (
+                  <tr
+                    key={String(d.id)}
+                    className="hover:bg-muted/40"
+                    data-testid={`device-row-${d.deviceCode}`}
+                    data-selected={
+                      selection.has(Number(d.id)) || undefined
+                    }
+                  >
+                    {canSelect && (
+                      <td className={cn(td, "w-8")}>
+                        <Checkbox
+                          aria-label={`Select ${d.deviceCode}`}
+                          data-testid={`device-select-${d.deviceCode}`}
+                          disabled={(d.status ?? "ACTIVE") !== "ACTIVE"}
+                          checked={selection.has(Number(d.id))}
+                          onCheckedChange={(c) =>
+                            selection.toggle(
+                              {
+                                id: Number(d.id),
+                                label: d.deviceCode,
+                              },
+                              loaded.page,
+                              c === true,
+                            )
+                          }
+                        />
+                      </td>
+                    )}
+                    <td className={cn(td, "font-mono text-xs")}>
+                      <Link
+                        from={Route.fullPath}
+                        to="."
+                        search={(prev: DevicesSearch) => ({
+                          ...prev,
+                          view: d.deviceCode,
+                        })}
+                        className="rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Open device ${d.deviceCode}`}
+                        data-testid={`device-link-${d.deviceCode}`}
+                      >
+                        {d.deviceCode}
+                      </Link>
+                    </td>
+                    <td className={cn(td, "text-muted-foreground")}>
+                      {typeLabel(d.deviceType)}
+                    </td>
+                    <td className={cn(td, "font-mono text-xs text-primary")}>
+                      {d.groupCode}
+                    </td>
+                    <td className={td}>{d.model || "—"}</td>
+                    <td className={cn(td, "font-mono text-xs")}>
+                      {d.serial || "—"}
+                    </td>
+                    <td className={td} data-testid={`device-status-${d.deviceCode}`}>
+                      <StatusBadge status={d.status ?? "ACTIVE"} />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <PaginationBar
+          page={loaded.page}
+          size={loaded.size}
+          total={total}
+          onPage={(p) => setSearch({ page: p })}
+          onSize={(n) => setSearch({ size: n, page: 0 })}
+        />
       </Panel>
-      {open && <ProvisionWizard onClose={() => setOpen(false)} />}
+
+      <DeviceFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        mode={formMode}
+        device={formDevice}
+        defaults={formDefaults}
+        lockGroup={lockGroup}
+        groups={activeGroups}
+        devices={parentDeviceList}
+        deviceTypes={deviceTypes}
+        fieldDefs={fieldDefs}
+        ctx={ctx}
+        onSaved={async () => {
+          await reload();
+        }}
+      />
+
+      <Sheet open={viewCode !== ""} onOpenChange={(o) => !o && closeView()}>
+        <SheetContent className="overflow-y-auto" data-testid="device-view-sheet">
+          {!viewing ? (
+            <SheetHeader>
+              <SheetTitle className="font-mono">{viewCode}</SheetTitle>
+              <SheetDescription>Loading…</SheetDescription>
+            </SheetHeader>
+          ) : (
+            <>
+              <SheetHeader>
+                <SheetTitle className="font-mono">
+                  {viewing.deviceCode}
+                </SheetTitle>
+                <SheetDescription>
+                  {typeLabel(viewing.deviceType)} · {viewing.groupCode}
+                </SheetDescription>
+              </SheetHeader>
+              <dl className="mt-6 grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Status</dt>
+                <dd data-testid="device-view-status">
+                  <StatusBadge status={viewing.status ?? "ACTIVE"} />
+                </dd>
+                <dt className="text-muted-foreground">Type</dt>
+                <dd>{typeLabel(viewing.deviceType)}</dd>
+                <dt className="text-muted-foreground">{term("group")}</dt>
+                <dd className="font-mono text-xs">{viewing.groupCode}</dd>
+                <dt className="text-muted-foreground">Model</dt>
+                <dd>{viewing.model || "—"}</dd>
+                <dt className="text-muted-foreground">Serial</dt>
+                <dd className="font-mono text-xs">{viewing.serial || "—"}</dd>
+                <dt className="text-muted-foreground">Parent</dt>
+                <dd className="font-mono text-xs">
+                  {viewing.parentDeviceId != null
+                    ? allDeviceRows.find(
+                        (d) => String(d.id) === String(viewing.parentDeviceId),
+                      )?.deviceCode ?? String(viewing.parentDeviceId)
+                    : "—"}
+                </dd>
+                <dt className="text-muted-foreground">Created</dt>
+                <dd>{formatDate(viewing.createdAt)}</dd>
+                <dt className="text-muted-foreground">Updated</dt>
+                <dd>{formatDate(viewing.updatedAt)}</dd>
+                {viewingArchived && (
+                  <>
+                    <dt className="text-muted-foreground">Archived</dt>
+                    <dd>{formatDate(viewing.archivedAt)}</dd>
+                  </>
+                )}
+              </dl>
+              {ioMappings.length > 0 && (
+                <>
+                  <h3 className="mt-6 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    IO mappings ({ioMappings.length})
+                  </h3>
+                  <ul
+                    className="mt-2 space-y-1 text-sm"
+                    data-testid="device-view-io"
+                  >
+                    {ioMappings.map((m) => (
+                      <li
+                        key={`${m.internalKey}-${m.deviceMetricParameter}`}
+                        className="font-mono text-xs"
+                      >
+                        {m.deviceMetricParameter} → {m.internalKey}
+                        {m.unit ? ` (${m.unit})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {canProvision && viewingArchived && (
+                <div className="mt-6 flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="device-view-restore"
+                    disabled={busy}
+                    onClick={() => void openRestore(viewing)}
+                  >
+                    <RotateCcw className="size-3.5" />
+                    Restore
+                  </Button>
+                </div>
+              )}
+              {canProvision && !viewingArchived && (
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="device-view-edit"
+                    onClick={() => {
+                      const d = viewing;
+                      closeView();
+                      openEdit(d);
+                    }}
+                  >
+                    <Pencil className="size-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="device-view-add-child"
+                    onClick={() => {
+                      const d = viewing;
+                      closeView();
+                      openCreate(
+                        {
+                          groupId: String(d.groupId),
+                          deviceType: deviceTypes[0]?.code ?? "",
+                          parentDeviceId: String(d.id),
+                        },
+                        true,
+                      );
+                    }}
+                  >
+                    <Plus className="size-3.5" />
+                    Add child
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-crit"
+                    data-testid="device-view-archive"
+                    onClick={() => setArchiving(viewing)}
+                  >
+                    <Archive className="size-3.5" />
+                    Archive
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog
+        open={archiving !== null}
+        onOpenChange={(o) => !o && setArchiving(null)}
+      >
+        <AlertDialogContent data-testid="device-archive-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Archive device {archiving?.deviceCode}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This device will stop being served to telemetry ingest. You can
+              restore it from the Archive.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="device-archive-confirm"
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmArchive();
+              }}
+            >
+              Archive device
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={restoring !== null}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRestoring(null);
+            setRestoringNeedsGroup(false);
+          }
+        }}
+      >
+        <AlertDialogContent data-testid="device-restore-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Restore device {restoring?.deviceCode}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {restoringNeedsGroup
+                ? `Restoring this device will also restore ${term("group").toLowerCase()} ${restoring?.groupCode}. Other devices archived with that ${term("group").toLowerCase()} may be restored too.`
+                : "The device will become active again and be served to telemetry ingest."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="device-restore-confirm"
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmRestore();
+              }}
+            >
+              Restore device
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
-  );
-}
-
-const STEPS = ["Target", "Credentials", "Bind children", "Verify"];
-type Child = { name: string; protocol: string; address: string; profile: string };
-
-function ProvisionWizard({ onClose }: { onClose: () => void }) {
-  const { sites, addDevices, scopedDevices } = useSession();
-  const [step, setStep] = useState(0);
-  const [f, setF] = useState({ siteCode: sites[0]?.code ?? "", type: "GATEWAY" as DeviceType, name: "", model: "Teltonika TRB142" });
-  const [token, setToken] = useState<string | null>(null);
-  const [ack, setAck] = useState(false);
-  const [children, setChildren] = useState<Child[]>([{ name: "UV500-NEW-01", protocol: "Modbus RTU", address: "1", profile: "uv500-v1" }]);
-  const [hs, setHs] = useState(0);
-  const [err, setErr] = useState("");
-  const defaultProfile = f.type === "GATEWAY" ? "trb142-v1" : f.type === "SERVER" ? "host-metrics-v1" : f.type === "HARNESS" ? "harness-io-v1" : "uv500-v1";
-
-  useEffect(() => {
-    if (step !== 3) return;
-    setHs(0);
-    const ts = [1, 2, 3, 4].map((i) => setTimeout(() => setHs(i), i * 700));
-    return () => ts.forEach(clearTimeout);
-  }, [step]);
-
-  const next = () => {
-    setErr("");
-    if (step === 0) {
-      if (!f.name.trim()) return setErr("Device name is required");
-      const a = new Uint8Array(24); crypto.getRandomValues(a);
-      setToken("ppd_" + Array.from(a, (b) => b.toString(16).padStart(2, "0")).join(""));
-    }
-    if (step === 1) { if (!ack) return setErr("Confirm you stored the credentials"); setToken(null); /* zero retention */ if (f.type !== "GATEWAY") return setStep(3); }
-    if (step === 2) {
-      const addrs = children.map((c) => c.protocol + c.address);
-      if (children.some((c) => !c.name.trim() || !c.address.trim())) return setErr("Each child needs a name and address");
-      if (new Set(addrs).size !== addrs.length) return setErr("Duplicate protocol/address binding");
-    }
-    setStep(step + 1);
-  };
-
-  const finish = () => {
-    const id = "dev-" + (scopedDevices.length + Date.now() % 10000);
-    addDevices([
-      { id, name: f.name, model: f.model, type: f.type, siteCode: f.siteCode, profile: defaultProfile, status: "ACTIVE", lastSeenMin: 0.1 },
-      ...(f.type === "GATEWAY" ? children.map((c, i) => ({ id: `${id}-c${i}`, name: c.name, model: "Horiba UV500", type: "ANALYSER" as DeviceType, siteCode: f.siteCode, parentId: id, profile: c.profile, status: "ACTIVE" as const, lastSeenMin: 0.1, address: c.address, protocol: c.protocol })) : []),
-    ]);
-    toast.success(`${f.name} provisioned and reporting`);
-    onClose();
-  };
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl" onInteractOutside={(e) => e.preventDefault()}>
-        <DialogHeader><DialogTitle>Provision device</DialogTitle></DialogHeader>
-        <ol className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider">
-          {STEPS.map((s, i) => (
-            <li key={s} className="flex items-center gap-1">
-              <span className={cn("rounded-sm px-1.5 py-0.5", i === step ? "bg-primary text-primary-foreground" : i < step ? "text-ok" : "text-muted-foreground")}>{i < step ? "✓" : i + 1} {s}</span>
-              {i < 3 && <ChevronRight className="size-3 text-muted-foreground" />}
-            </li>
-          ))}
-        </ol>
-
-        <div className="min-h-64 py-2">
-          {step === 0 && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>Target site</Label><NativeSelect className="w-full" value={f.siteCode} onChange={(e) => setF({ ...f, siteCode: e.target.value })}>{sites.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}</NativeSelect></div>
-              <div className="space-y-1.5"><Label>Device type</Label><NativeSelect className="w-full" value={f.type} onChange={(e) => { const t = e.target.value as DeviceType; setF({ ...f, type: t, model: { GATEWAY: "Teltonika TRB142", SERVER: "Dell PowerEdge R650", HARNESS: "NI PXIe-1082", ANALYSER: "Horiba UV500" }[t] }); }}>{["GATEWAY", "SERVER", "HARNESS", "ANALYSER"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>
-              <div className="space-y-1.5"><Label>Device name</Label><Input className="font-mono" placeholder="TRB142-WF-02" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label>Model</Label><Input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} /></div>
-              <p className="col-span-2 font-mono text-[11px] text-muted-foreground">Signal profile: {defaultProfile}{f.type === "GATEWAY" && " · child analysers bound in step 3"}</p>
-            </div>
-          )}
-          {step === 1 && token && (
-            <div className="space-y-3">
-              <div className="flex gap-2 rounded-md border border-crit/50 bg-crit/10 p-3 text-sm">
-                <AlertTriangle className="size-4 shrink-0 text-crit" />
-                <div><b>Shown once. Zero retention.</b> PlantPulse does not store this private key or token. Copy or download now — closing this step discards it permanently.</div>
-              </div>
-              <Label>Device token</Label>
-              <div className="flex gap-2"><code className="flex-1 truncate rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs">{token}</code>
-                <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(token); toast.success("Token copied"); }}><Copy className="size-4" />Copy</Button></div>
-              <Button variant="outline" size="sm" onClick={() => {
-                const a = document.createElement("a");
-                a.href = URL.createObjectURL(new Blob([`# ${f.name} cert bundle\nDEVICE_TOKEN=${token}\n-----BEGIN PRIVATE KEY-----\n(mock)\n-----END PRIVATE KEY-----\n-----BEGIN CERTIFICATE-----\n(mock)\n-----END CERTIFICATE-----\n`], { type: "application/x-pem-file" }));
-                a.download = `${f.name}-bundle.pem`; a.click();
-              }}><Download className="size-4" />Download cert bundle (.pem)</Button>
-              <label className="flex items-center gap-2 pt-2 text-sm"><Checkbox checked={ack} onCheckedChange={(v) => setAck(!!v)} />I have stored the credentials securely</label>
-            </div>
-          )}
-          {step === 2 && (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">Bind field devices behind <b className="text-foreground">{f.name}</b>.</p>
-              <div className="grid grid-cols-[1.4fr_1fr_0.6fr_1fr_auto] gap-2 font-mono text-[10px] uppercase text-muted-foreground"><span>Name</span><span>Protocol</span><span>Addr</span><span>Profile</span><span /></div>
-              {children.map((c, i) => {
-                const upd = (p: Partial<Child>) => setChildren(children.map((x, j) => (j === i ? { ...x, ...p } : x)));
-                return (
-                  <div key={i} className="grid grid-cols-[1.4fr_1fr_0.6fr_1fr_auto] gap-2">
-                    <Input className="h-9 font-mono text-xs" value={c.name} onChange={(e) => upd({ name: e.target.value })} />
-                    <NativeSelect value={c.protocol} onChange={(e) => upd({ protocol: e.target.value })}><option>Modbus RTU</option><option>Modbus TCP</option></NativeSelect>
-                    <Input className="h-9 font-mono text-xs" value={c.address} placeholder={c.protocol === "Modbus TCP" ? "10.0.0.5:502" : "1"} onChange={(e) => upd({ address: e.target.value })} />
-                    <NativeSelect value={c.profile} onChange={(e) => upd({ profile: e.target.value })}>{PROFILES.filter((p) => p.code !== "trb142-v1").map((p) => <option key={p.code}>{p.code}</option>)}</NativeSelect>
-                    <Button variant="ghost" size="icon" onClick={() => setChildren(children.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
-                  </div>
-                );
-              })}
-              <Button variant="outline" size="sm" onClick={() => setChildren([...children, { name: `UV500-NEW-0${children.length + 1}`, protocol: "Modbus RTU", address: String(children.length + 1), profile: "uv500-v1" }])}><Plus className="size-4" />Add child</Button>
-            </div>
-          )}
-          {step === 3 && (
-            <div className="space-y-2 font-mono text-sm">
-              {["MQTT/TLS connect with device cert", "Birth message received", f.type === "GATEWAY" ? `Children polled (${children.length})` : "Profile catalog matched", "First telemetry frame validated"].map((l, i) => (
-                <div key={l} className="flex items-center gap-2">{hs > i ? <Check className="size-4 text-ok" /> : hs === i ? <Loader2 className="size-4 animate-spin text-primary" /> : <span className="size-4" />}<span className={hs > i ? "" : "text-muted-foreground"}>{l}</span></div>
-              ))}
-              {hs >= 4 && <div className="mt-4 rounded-md border border-ok/40 bg-ok/10 p-3 text-ok">Handshake complete · device ACTIVE</div>}
-            </div>
-          )}
-        </div>
-        {err && <p className="text-sm text-crit">{err}</p>}
-        <div className="flex justify-between border-t border-border pt-4">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          {step < 3 ? <Button onClick={next}>{step === 0 ? "Generate credentials" : "Continue"}</Button> : <Button disabled={hs < 4} onClick={finish}>Finish</Button>}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

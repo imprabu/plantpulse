@@ -1,0 +1,45 @@
+code: COLD_CHAIN
+version: 1
+extends: _base
+name: Cold chain monitoring
+description: Temperature and humidity monitoring for cold-storage and logistics
+icon: snowflake
+enabled: true
+terminology:
+  en:
+    group: { singular: Facility, plural: Facilities }
+    device: { singular: Sensor, plural: Sensors }
+    dashboardTitle: Cold chain overview
+    appTagline: Cold storage monitoring
+    emptyGroups: "No {groups.lower} yet"
+    emptyDevices: "No {devices.lower} yet"
+groupKinds:
+  - { code: COLD_STORE, label: Cold store }
+  - { code: REEFER, label: Reefer }
+  - { code: HUB, label: Hub }
+metrics:
+  - { key: temperature, label: Temperature, unit: "°C", aggregate: avg, rollup: true }
+  - { key: humidity, label: Humidity, unit: "%", aggregate: avg, rollup: true }
+deviceTypes:
+  - code: TEMP_LOGGER
+    label: Temperature logger
+    io:
+      - { parameter: Temp_C, metric: temperature, ingestColumn: temperature }
+      - { parameter: Humidity_Pct, metric: humidity, ingestColumn: humidity }
+  - { code: GATEWAY, label: Gateway }
+dashboard:
+  widgets:
+    - { id: latest, type: latestValues, title: Latest readings, size: full, metrics: [temperature, humidity] }
+    - { id: inventory, type: deviceInventory, title: Sensor inventory, size: full }
+measurements:
+  defaultMetrics: [temperature, humidity]
+reports:
+  - { id: excursion, type: aggregateSummary, name: Excursion Summary, description: "Min / avg / max temperature and humidity.", metrics: [temperature, humidity], aggregation: [min, avg, max], period: P1D }
+integrations:
+  connectors: [CUSTOM_REST]
+seed:
+  sample: { groups: 1, devicesPerGroup: 1, groupKind: COLD_STORE, deviceType: TEMP_LOGGER }
+customFields:
+  group:
+    - { key: facility_type, label: Facility type, type: STRING }
+    - { key: setpoint_c, label: Setpoint (°C), type: NUMBER }

@@ -72,9 +72,9 @@ class SecurityConfigTest {
     void permitAllEndpointsAreAccessibleWithoutAuthentication() throws Exception {
         // This test would require a full Spring context, but we can verify the configuration logic
         String[] permitAllPaths = {
-            "/account/signup",
-            "/account/activate", 
-            "/account/signin",
+            "/accounts/signup",
+            "/accounts/activate", 
+            "/accounts/signin",
             "/swagger-ui.html",
             "/swagger-ui/index.html",
             "/v3/api-docs",

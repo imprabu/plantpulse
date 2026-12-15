@@ -55,6 +55,12 @@ class SigninControllerClientTypeTest {
     private UserCredentialRepository credentialRepository;
 
     @Autowired
+    private com.plantpulse.account.service.RoleService roleService;
+
+    @Autowired
+    private com.plantpulse.account.repository.MembershipRepository membershipRepository;
+
+    @Autowired
     private SessionRepository sessionRepository;
 
     private Account activeAccount;
@@ -64,6 +70,7 @@ class SigninControllerClientTypeTest {
     void setUp() throws Exception {
         // Create active account with localhost domain
         activeAccount = new Account();
+        activeAccount.setRegion("IN");
         activeAccount.setDomain("localhost");
         activeAccount.setPlan(PlanType.TRIAL);
         activeAccount.setStatus(AccountStatus.ACTIVE);
@@ -82,6 +89,7 @@ class SigninControllerClientTypeTest {
         credential.setUser(activeUser);
         credential.setPasswordHash(encrypt("pass"));
         credentialRepository.save(credential);
+        com.plantpulse.account.support.TestMemberships.grantAccountAdmin(roleService, membershipRepository, activeAccount, activeUser);
     }
 
     @Test
@@ -90,7 +98,7 @@ class SigninControllerClientTypeTest {
         request.setEmailAddress("john@example.com");
         request.setPassword("pass");
 
-        String response = mockMvc.perform(post("/account/signin")
+        String response = mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("x-request-source", "web")
                 .content(objectMapper.writeValueAsString(request)))
@@ -119,7 +127,7 @@ class SigninControllerClientTypeTest {
         request.setEmailAddress("john@example.com");
         request.setPassword("pass");
 
-        String response = mockMvc.perform(post("/account/signin")
+        String response = mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("x-request-source", "android")
                 .content(objectMapper.writeValueAsString(request)))
@@ -148,7 +156,7 @@ class SigninControllerClientTypeTest {
         request.setEmailAddress("john@example.com");
         request.setPassword("pass");
 
-        String response = mockMvc.perform(post("/account/signin")
+        String response = mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("x-request-source", "ios")
                 .content(objectMapper.writeValueAsString(request)))
@@ -177,7 +185,7 @@ class SigninControllerClientTypeTest {
         request.setEmailAddress("john@example.com");
         request.setPassword("pass");
 
-        String response = mockMvc.perform(post("/account/signin")
+        String response = mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk())
@@ -198,7 +206,7 @@ class SigninControllerClientTypeTest {
         request.setEmailAddress("john@example.com");
         request.setPassword("pass");
 
-        String response = mockMvc.perform(post("/account/signin")
+        String response = mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("x-request-source", "unknown-client")
                 .content(objectMapper.writeValueAsString(request)))
@@ -220,7 +228,7 @@ class SigninControllerClientTypeTest {
         request.setEmailAddress("john@example.com");
         request.setPassword("pass");
 
-        String response = mockMvc.perform(post("/account/signin")
+        String response = mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("x-request-source", "ANDROID")
                 .content(objectMapper.writeValueAsString(request)))

@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260416-account-bundle-type
+      author: plantpulse
+      changes:
+        - addColumn:
+            tableName: accounts
+            columns:
+              - column:
+                  name: bundle_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: bundle_version
+                  type: int
+                  constraints:
+                    nullable: true
+        - update:
+            tableName: accounts
+            columns:
+              - column:
+                  name: bundle_type
+                  value: PLANT_MONITORING
+              - column:
+                  name: bundle_version
+                  valueNumeric: 1
+        - addNotNullConstraint:
+            tableName: accounts
+            columnName: bundle_type
+            columnDataType: varchar(64)

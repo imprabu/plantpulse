@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start PlantPulse as two local JVMs: API (8080) + JobRunr worker (8081 / dashboard 8000).
-# Requires Postgres + Redis (e.g. podman-compose up -d postgres redis).
+# Start PlantPulse as two local JVMs: API (3000) + JobRunr worker (8081 / dashboard 8000).
+# Requires host Postgres (scripts/setup-local-postgres.sh) + Redis (podman-compose up -d redis).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -18,10 +18,10 @@ echo "Waiting for health..."
 for i in $(seq 1 60); do
   api_ok=0
   worker_ok=0
-  curl -sf http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 && api_ok=1
+  curl -sf http://127.0.0.1:3000/actuator/health >/dev/null 2>&1 && api_ok=1
   curl -sf http://127.0.0.1:8081/actuator/health >/dev/null 2>&1 && worker_ok=1
   if [[ "$api_ok" == "1" && "$worker_ok" == "1" ]]; then
-    echo "API:    http://127.0.0.1:8080  (JobRunr BGS off)"
+    echo "API:    http://127.0.0.1:3000  (JobRunr BGS off)"
     echo "Worker: http://127.0.0.1:8081  (JobRunr BGS on)"
     echo "Dashboard: http://127.0.0.1:8000"
     echo "Stop: kill \$(cat logs/bootrun-api.pid) \$(cat logs/bootrun-worker.pid)"

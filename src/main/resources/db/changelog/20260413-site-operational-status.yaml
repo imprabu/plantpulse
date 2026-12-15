@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260413-site-operational-status
+      author: plantpulse
+      comment: Operational status (ACTIVE/INACTIVE), independent of the archive lifecycle in sites.status
+      changes:
+        - addColumn:
+            tableName: sites
+            columns:
+              - column:
+                  name: operational_status
+                  type: VARCHAR(16)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 20260413-site-status-archive-privileges
+      author: plantpulse
+      comment: Split site.update into edit (site.update), status change (site.status) and archive/restore (site.archive)
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO privileges (code, name, description, category, is_system_privilege)
+              SELECT v.code, v.name, v.description, 'site', false
+              FROM (
+                SELECT 'site.status' AS code, 'Change Site Status' AS name, 'Mark sites active or inactive' AS description UNION ALL
+                SELECT 'site.archive', 'Archive Site', 'Archive and restore sites'
+              ) v
+              WHERE NOT EXISTS (SELECT 1 FROM privileges p WHERE p.code = v.code);
+
+              UPDATE privileges SET description = 'Edit site details'
+              WHERE code = 'site.update';
+
+              INSERT INTO role_privileges (role_id, privilege_id)
+              SELECT r.id, p.id
+              FROM roles r
+              CROSS JOIN privileges p
+              WHERE p.code IN ('site.status', 'site.archive')
+                AND r.code IN ('ACCOUNT_ADMIN', 'ADMIN')
+                AND NOT EXISTS (
+                  SELECT 1 FROM role_privileges rp
+                  WHERE rp.role_id = r.id AND rp.privilege_id = p.id
+                );

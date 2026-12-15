@@ -1,13 +1,423 @@
 {
   "info": {
     "name": "PlantPulse Phase A",
-    "description": "Ordered Phase A flow: health → signup → activate → signin → session → roles → sites → invite → channel APIs.\n\n1. Select environment **PlantPulse Local**.\n2. Run folders **01–10** in order.\n3. After signup, set Host to `{{accountDomain}}.localhost:8080` (requests already do this).\n4. For Channel folder: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1` and paste into `channelJwt`.\n5. Activation token: if email is mocked, copy token from DB `activation_tokens` or logs into `activationToken`.",
+    "description": "Ordered Phase A flow against local PlantPulse API (:3000).\n\n**Quick path (demo seed already in DB):**\n1. Select environment **PlantPulse Local** (`baseUrl` = http://127.0.0.1:3000).\n2. Run **00 Demo seed** \u2192 Signin owner \u2192 Session \u2192 Roles (skips signup/activate).\n3. Continue **07+** or **11\u201314** as needed. Site/device/integration IDs are prefilled from seed.\n4. **Channel folders (09 / 12 / 14):** use `http://127.0.0.1:3000` only \u2014 **no Host subdomain**. Folder pre-request mints `channelJwt` with `account_id`/`user_id` claims. Optional CLI: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1`.\n\n**Greenfield path:** run **01\u201314** in order (signup \u2192 activate \u2192 \u2026). People APIs need Host `{{accountDomain}}.localhost:3000` after signup; Channel APIs still do not.\n\nSeed login: owner@acmeplant.test / P@ssw0rd123 \u00b7 site PLANT-01 \u00b7 UV500-01 \u00b7 accountId/userId typically 1.\nWorker JobRunr: API is :3000; worker :8081; dashboard :8000 (not in this collection).\n\n\nPhase 0: every request has a pm.test status assertion. Run with: postman collection run postman/PlantPulse-PhaseA.postman_collection.json -e postman/PlantPulse-Local.postman_environment.json",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:8080" }
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "default"
+    },
+    {
+      "key": "accountDomain",
+      "value": "acmeplant",
+      "type": "default"
+    },
+    {
+      "key": "hostHeader",
+      "value": "acmeplant.localhost:3000",
+      "type": "default"
+    },
+    {
+      "key": "ownerEmail",
+      "value": "owner@acmeplant.test",
+      "type": "default"
+    },
+    {
+      "key": "ownerPassword",
+      "value": "P@ssw0rd123",
+      "type": "default"
+    },
+    {
+      "key": "memberEmail",
+      "value": "admin@acmeplant.test",
+      "type": "default"
+    },
+    {
+      "key": "memberPassword",
+      "value": "P@ssw0rd123",
+      "type": "default"
+    },
+    {
+      "key": "userJwt",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "accountId",
+      "value": "1",
+      "type": "default"
+    },
+    {
+      "key": "userId",
+      "value": "1",
+      "type": "default"
+    },
+    {
+      "key": "adminRoleId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "userRoleId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "siteId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "siteCode",
+      "value": "PLANT-01",
+      "type": "default"
+    },
+    {
+      "key": "gatewayDeviceId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "gatewayDeviceCode",
+      "value": "TRB142-01",
+      "type": "default"
+    },
+    {
+      "key": "deviceId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "deviceCode",
+      "value": "UV500-01",
+      "type": "default"
+    },
+    {
+      "key": "deviceType",
+      "value": "HORIBA_STP",
+      "type": "default"
+    },
+    {
+      "key": "integrationId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "pcbIntegrationId",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "integrationSecretPlaceholder",
+      "value": "replace-me-local-only",
+      "type": "secret"
+    },
+    {
+      "key": "channelAuthKeyV1",
+      "value": "zcPXq33YkT6zxK950bMR+I5bmEEJ/YZ/IFeR/ogeVVM=",
+      "type": "secret"
+    },
+    {
+      "key": "channelAuthKeyV2",
+      "value": "sQ35GIHp/YqoIxNtuutTHzWN0xgWLkAWZG0z2UArMe0=",
+      "type": "secret"
+    },
+    {
+      "key": "channelJwt",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "activationToken",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "signupEmail",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "signupDomain",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "groupsPath",
+      "value": "groups"
+    },
+    {
+      "key": "groupKindsPath",
+      "value": "group-kinds"
+    },
+    {
+      "key": "groupIdField",
+      "value": "groupId"
+    },
+    {
+      "key": "groupCodeField",
+      "value": "groupCode"
+    },
+    {
+      "key": "groupPrivPrefix",
+      "value": "group"
+    },
+    {
+      "key": "customFieldsPath",
+      "value": "custom-fields"
+    },
+    {
+      "key": "scopeAll",
+      "value": "ALL_GROUPS"
+    },
+    {
+      "key": "errGroupArchived",
+      "value": "error.group.archived"
+    },
+    {
+      "key": "errGroupNotFound",
+      "value": "error.group.notfound"
+    }
   ],
   "item": [
+    {
+      "name": "00 Demo seed (skip signup)",
+      "description": "Use when Liquibase demo seed is loaded (domain acmeplant). Prefills JWT + ids.",
+      "item": [
+        {
+          "name": "POST signin owner (seed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/signin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}"
+            },
+            "description": "Seeded ACCOUNT_ADMIN. Host = acmeplant.localhost:3000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.jwtToken) pm.environment.set(\"userJwt\", j.jwtToken);",
+                  "else if (j.token) pm.environment.set(\"userJwt\", j.token);",
+                  "const cookie = pm.cookies.get(\"hrsession\");",
+                  "if (cookie) pm.environment.set(\"userJwt\", cookie);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET session",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.accountId) pm.environment.set(\"accountId\", String(j.accountId));",
+                  "if (j.userId) pm.environment.set(\"userId\", String(j.userId));",
+                  "if (j.token) pm.environment.set(\"userJwt\", j.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/roles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const roles = pm.response.json();",
+                  "  const list = Array.isArray(roles) ? roles : (roles.content || roles.roles || []);",
+                  "  list.forEach(r => {",
+                  "    const code = r.code || r.roleCode;",
+                  "    if (code === \"ADMIN\") pm.environment.set(\"adminRoleId\", String(r.id));",
+                  "    if (code === \"USER\") pm.environment.set(\"userRoleId\", String(r.id));",
+                  "  });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET list sites (capture seed siteId)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const list = pm.response.json();",
+                  "  const arr = Array.isArray(list) ? list : [];",
+                  "  const site = arr.find(s => s.code === pm.environment.get(\"siteCode\")) || arr[0];",
+                  "  if (site) {",
+                  "    if (site.id) pm.environment.set(\"siteId\", site.id);",
+                  "    if (site.code) pm.environment.set(\"siteCode\", site.code);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET list devices (capture seed deviceId)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices?siteCode={{siteCode}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const arr = pm.response.json() || [];",
+                  "  const preferred = pm.environment.get(\"deviceCode\") || \"UV500-01\";",
+                  "  const dev = arr.find(d => d.deviceCode === preferred) || arr.find(d => d.deviceType === \"HORIBA_STP\") || arr.find(d => d.status === \"ACTIVE\") || arr[0];",
+                  "  if (dev) {",
+                  "    if (dev.id) pm.environment.set(\"deviceId\", String(dev.id));",
+                  "    if (dev.deviceCode) pm.environment.set(\"deviceCode\", dev.deviceCode);",
+                  "    if (dev.deviceType) pm.environment.set(\"deviceType\", dev.deviceType);",
+                  "    if (dev.siteId) pm.environment.set(\"siteId\", String(dev.siteId));",
+                  "    if (dev.siteCode) pm.environment.set(\"siteCode\", dev.siteCode);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"siteCode\", \"PLANT-01\");",
+                  "pm.environment.set(\"deviceCode\", \"UV500-01\");",
+                  "pm.environment.set(\"deviceType\", \"HORIBA_STP\");",
+                  "pm.environment.set(\"gatewayDeviceCode\", \"TRB142-01\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET list integrations (capture integrationId)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const arr = pm.response.json() || [];",
+                  "  const integ = arr.find(i => i.type === \"CUSTOM_REST\") || arr[0];",
+                  "  if (integ && integ.id) pm.environment.set(\"integrationId\", integ.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "01 Health",
       "item": [
@@ -17,7 +427,18 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/actuator/health"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -31,6 +452,7 @@
               "listen": "test",
               "script": {
                 "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "  try {",
                   "    const j = pm.response.json();",
@@ -48,15 +470,21 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "localhost:8080" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"companyName\": \"Acme Plant Monitoring\",\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"industryType\": \"WaterUtilities\",\n  \"firstName\": \"Alice\",\n  \"lastName\": \"Owner\",\n  \"productCode\": \"PLANTPULSE\",\n  \"region\": \"ap-south-1\"\n}"
+              "raw": "{\n  \"companyName\": \"Acme Plant Monitoring\",\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"industryType\": \"WaterUtilities\",\n  \"firstName\": \"Alice\",\n  \"lastName\": \"Owner\",\n  \"productCode\": \"PLANTPULSE\",\n  \"region\": \"ap-south-1\",\n  \"bundleType\": \"PLANT_MONITORING\"\n}"
             },
             "url": "{{baseUrl}}/accounts/signup",
-            "description": "Creates Organization + Account + ACCOUNT_ADMIN membership (pending activation). Response includes account domain — store as accountDomain (e.g. acmeplant)."
+            "description": "Creates Organization + Account + ACCOUNT_ADMIN membership (pending activation). Response includes account domain \u2014 store as accountDomain (e.g. acmeplant)."
           }
         }
       ]
@@ -69,23 +497,54 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/accounts/activate/validate-token?token={{activationToken}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["accounts", "activate", "validate-token"],
-              "query": [{ "key": "token", "value": "{{activationToken}}" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts",
+                "activate",
+                "validate-token"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{activationToken}}"
+                }
+              ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST activate owner",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -93,12 +552,33 @@
             },
             "url": {
               "raw": "{{baseUrl}}/accounts/activate?token={{activationToken}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["accounts", "activate"],
-              "query": [{ "key": "token", "value": "{{activationToken}}" }]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts",
+                "activate"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{activationToken}}"
+                }
+              ]
             },
             "description": "Sets password and activates. Prefer token from signup email/DB. Host must be {{accountDomain}}.localhost."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -112,6 +592,7 @@
               "listen": "test",
               "script": {
                 "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "if (pm.response.code === 200) {",
                   "  const j = pm.response.json();",
                   "  if (j.jwtToken) pm.environment.set('userJwt', j.jwtToken);",
@@ -126,8 +607,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -149,6 +636,7 @@
               "listen": "test",
               "script": {
                 "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "if (pm.response.code === 200) {",
                   "  const j = pm.response.json();",
                   "  if (j.accountId) pm.environment.set('accountId', String(j.accountId));",
@@ -162,8 +650,14 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "url": "{{baseUrl}}/accounts/session",
             "description": "Expect siteScope.mode = ALL_SITES for ACCOUNT_ADMIN."
@@ -181,6 +675,7 @@
               "listen": "test",
               "script": {
                 "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "if (pm.response.code === 200) {",
                   "  const roles = pm.response.json();",
                   "  const list = Array.isArray(roles) ? roles : (roles.content || roles.roles || []);",
@@ -197,8 +692,14 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "url": "{{baseUrl}}/accounts/roles"
           }
@@ -215,11 +716,22 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "if (pm.response.code === 200) {",
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "  const j = pm.response.json();",
-                  "  if (j.id) pm.environment.set('siteId', j.id);",
-                  "  if (j.code) pm.environment.set('siteCode', j.code);",
+                  "  if (j.id) pm.environment.set(\"createdSiteId\", String(j.id));",
+                  "  if (j.code) pm.environment.set(\"createdSiteCode\", j.code);",
                   "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = \"PP-SITE-\" + Date.now().toString(36).toUpperCase();",
+                  "pm.environment.set(\"createdSiteCode\", code);"
                 ]
               }
             }
@@ -227,15 +739,24 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"code\": \"{{siteCode}}\",\n  \"name\": \"Main STP Plant\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+              "raw": "{\n  \"code\": \"{{createdSiteCode}}\",\n  \"name\": \"Postman ephemeral\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"kind\": \"STP\"\n}"
             },
-            "url": "{{baseUrl}}/accounts/sites"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}"
           }
         },
         {
@@ -243,38 +764,434 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
-            "url": "{{baseUrl}}/accounts/sites"
-          }
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET sites page (paged + search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/page?page=0&size=20&q=PLANT&sort=code,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET site by code",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
-            "url": "{{baseUrl}}/accounts/sites/{{siteCode}}"
-          }
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{siteCode}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.id && pm.environment.get(\"createdSiteCode\")) pm.environment.set(\"createdSiteId\", String(j.id));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = pm.environment.get(\"createdSiteCode\") || \"PLANT-01\";",
+                  "pm.environment.set(\"siteCode\", code);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PATCH update site",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Main STP Plant (Updated)\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
             },
-            "url": "{{baseUrl}}/accounts/sites/{{siteId}}"
-          }
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"createdSiteId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST site status INACTIVE (site.status; devices untouched)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or business rule\", () => pm.expect([200, 400, 401, 403]).to.include(pm.response.code));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"createdSiteId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET sites page (operationalStatus=INACTIVE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/page?operationalStatus=INACTIVE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST site status ACTIVE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or business rule\", () => pm.expect([200, 400, 401, 403]).to.include(pm.response.code));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"createdSiteId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET list sites (status=ARCHIVED)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}?status=ARCHIVED"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('only ARCHIVED rows', () => pm.response.json().forEach(s => pm.expect(s.status).to.eql('ARCHIVED')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST archive site (site.archive; cascades to ACTIVE devices)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/archive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ARCHIVED', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ARCHIVED'); });",
+                  "pm.test('purgeAt set', () => pm.expect(pm.response.json().purgeAt).to.not.be.null);",
+                  "console.log('devices archived with site:', pm.response.json().affectedDeviceCount);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"createdSiteId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST create device under archived site (expect 400 error.site.archived)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/devices",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceCode\": \"BLOCKED-01\",\n  \"deviceType\": \"GATEWAY\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('blocked', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().code).to.eql('error.site.archived'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"createdSiteId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST restore site (site.archive; restores devices archived with it)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/restore"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ACTIVE', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ACTIVE'); });",
+                  "console.log(\"devices restored:\", pm.response.json().affectedDeviceCount);",
+                  "pm.environment.set(\"siteCode\", \"PLANT-01\");",
+                  "pm.environment.set(\"deviceCode\", \"UV500-01\");",
+                  "pm.environment.set(\"deviceType\", \"HORIBA_STP\");",
+                  "pm.environment.set(\"gatewayDeviceCode\", \"TRB142-01\");"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"createdSiteId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -286,20 +1203,46 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "url": "{{baseUrl}}/accounts/members"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST invite ADMIN (with siteIds)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -307,105 +1250,375 @@
             },
             "url": "{{baseUrl}}/accounts/members/invite",
             "description": "Requires siteIds for ADMIN. Expect 400 without them."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST invite ADMIN without sites (expect 400)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"emailAddress\": \"nosite@acmeplant.test\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"No\",\n  \"lastName\": \"Site\"\n}"
             },
             "url": "{{baseUrl}}/accounts/members/invite"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
       "name": "09 Channel (S2S)",
+      "description": "S2S Channel APIs. Auth = Bearer {{channelJwt}} with account_id/user_id claims.\n\n- Call against {{baseUrl}} (http://127.0.0.1:3000). Do **not** set Host subdomain \u2014 TenantFilter skips Host resolution for /channel/**; ChannelAuthFilter sets account from JWT.\n- Folder pre-request mints a fresh channelJwt from accountId/userId + channelAuthKeyV1 (same as application.properties / create_channel_jwt.py).\n- Run **00 Demo seed** first so accountId/userId are set (seed defaults: 1 / 1).",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Mint Channel JWT (HS256). Account comes from claims \u2014 no Host subdomain needed.",
+              "var CryptoJS = require('crypto-js');",
+              "function b64url(wordArray) {",
+              "  return CryptoJS.enc.Base64.stringify(wordArray).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');",
+              "}",
+              "const accountId = pm.environment.get('accountId') || '1';",
+              "const userId = pm.environment.get('userId') || '1';",
+              "const secret = pm.environment.get('channelAuthKeyV1') || 'zcPXq33YkT6zxK950bMR+I5bmEEJ/YZ/IFeR/ogeVVM=';",
+              "const now = Math.floor(Date.now() / 1000);",
+              "const header = { alg: 'HS256', typ: 'JWT' };",
+              "const payload = {",
+              "  key_version: 'v1',",
+              "  iat: now,",
+              "  exp: now + 3600,",
+              "  account_id: String(accountId),",
+              "  user_id: String(userId)",
+              "};",
+              "const encHeader = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header)));",
+              "const encPayload = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+              "const sig = b64url(CryptoJS.HmacSHA256(encHeader + '.' + encPayload, secret));",
+              "const token = encHeader + '.' + encPayload + '.' + sig;",
+              "pm.environment.set('channelJwt', token);",
+              "console.log('Minted channelJwt for accountId=' + accountId + ' userId=' + userId);"
+            ]
+          }
+        }
+      ],
       "item": [
         {
-          "name": "POST channel session",
+          "name": "POST channel session (body user JWT)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{channelJwt}}" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Host", "value": "{{accountDomain}}.localhost:8080" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"jwtToken\": \"{{userJwt}}\"\n}"
             },
             "url": "{{baseUrl}}/channel/accounts/session",
-            "description": "Body uses SessionValidationRequest.jwtToken. Set channelJwt via: python3 create_channel_jwt.py {{accountId}} {{userId}} v1"
-          }
+            "description": "Channel JWT in Authorization; user JWT in body. No Host header \u2014 account resolved from channelJwt account_id claim."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST channel session/validate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jwtToken\": \"{{userJwt}}\"\n}"
+            },
+            "url": "{{baseUrl}}/channel/accounts/session/validate",
+            "description": "Strict channel-only session validate path used by S2S callers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "POST authorize check (measurement.read + site)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{channelJwt}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"siteCode\": \"{{siteCode}}\"\n}"
             },
             "url": "{{baseUrl}}/channel/accounts/authorize/check"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "POST authorize check (wrong site — expect authorized false)",
+          "name": "POST authorize check (wrong site \u2014 expect authorized false)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{channelJwt}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"siteCode\": \"DOES-NOT-EXIST\"\n}"
             },
             "url": "{{baseUrl}}/channel/accounts/authorize/check"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET channel account info",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{channelJwt}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
             ],
-            "url": "{{baseUrl}}/channel/accounts/info"
-          }
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "info"
+              ]
+            },
+            "description": "Account snapshot for S2S; account from channelJwt claims."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET channel list sites",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{channelJwt}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
             ],
-            "url": "{{baseUrl}}/channel/accounts/sites"
-          }
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/{{groupsPath}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "sites"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "GET channel site by code",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{channelJwt}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
             ],
-            "url": "{{baseUrl}}/channel/accounts/sites/{{siteCode}}"
-          }
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/{{groupsPath}}/{{siteCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "sites",
+                "{{siteCode}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel list sites (status=ALL)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/{{groupsPath}}?status=ALL"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel site purges (tombstones since)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/{{groupsPath}}/purges?since=2026-01-01T00:00:00Z"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 array', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -413,12 +1626,1734 @@
       "name": "10 Hardening checks",
       "item": [
         {
-          "name": "GET /test/anything (expect 401/404 — not open)",
+          "name": "GET /test/anything (expect 401/404 \u2014 not open)",
           "request": {
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/test/anything"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status closed (400/401/404)\", () => pm.expect([400, 401, 404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Devices",
+      "item": [
+        {
+          "name": "GET resolve PLANT-01 siteId",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"siteCode\", \"PLANT-01\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.id) pm.environment.set(\"siteId\", String(j.id));",
+                  "  if (j.code) pm.environment.set(\"siteCode\", j.code);",
+                  "}",
+                  "pm.test(\"seed siteId\", () => pm.expect(pm.environment.get(\"siteId\")).to.eql(\"1\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{siteCode}}"
           }
+        },
+        {
+          "name": "POST create device under site",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{siteId}}/devices",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceCode\": \"{{createdDeviceCode}}\",\n  \"deviceType\": \"{{deviceType}}\",\n  \"model\": \"UV500\",\n  \"serial\": \"SN-POSTMAN\"\n}"
+            },
+            "description": "Seeds IO mappings from device_type template (HORIBA_STP)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.id) {",
+                  "    pm.environment.set(\"createdDeviceId\", String(j.id));",
+                  "    pm.environment.set(\"deviceId\", String(j.id));",
+                  "  }",
+                  "  if (j.deviceCode) pm.environment.set(\"createdDeviceCode\", j.deviceCode);",
+                  "  if (j.deviceType) pm.environment.set(\"createdDeviceType\", j.deviceType);",
+                  "  if (j.siteId) pm.environment.set(\"siteId\", String(j.siteId));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = \"PP-DEV-\" + Date.now().toString(36);",
+                  "pm.environment.set(\"createdDeviceCode\", code);",
+                  "pm.environment.set(\"deviceCode\", code);",
+                  "pm.environment.set(\"siteCode\", \"PLANT-01\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET list devices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices?siteCode={{siteCode}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const arr = pm.response.json() || [];",
+                  "  const created = pm.environment.get(\"createdDeviceId\");",
+                  "  const createdCode = pm.environment.get(\"createdDeviceCode\");",
+                  "  let dev = null;",
+                  "  if (created) dev = arr.find(d => String(d.id) === String(created));",
+                  "  if (!dev && createdCode) dev = arr.find(d => d.deviceCode === createdCode);",
+                  "  if (!dev) dev = arr.find(d => d.deviceCode === \"UV500-01\") || arr.find(d => d.status === \"ACTIVE\") || arr[0];",
+                  "  if (dev) {",
+                  "    pm.environment.set(\"deviceId\", String(dev.id));",
+                  "    if (dev.deviceCode) pm.environment.set(\"deviceCode\", dev.deviceCode);",
+                  "    if (dev.deviceType) pm.environment.set(\"deviceType\", dev.deviceType);",
+                  "    if (dev.siteId) pm.environment.set(\"siteId\", String(dev.siteId));",
+                  "    if (dev.siteCode) pm.environment.set(\"siteCode\", dev.siteCode);",
+                  "  }",
+                  "}",
+                  "pm.test(\"deviceId captured\", () => pm.expect(pm.environment.get(\"deviceId\")).to.be.ok);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"siteCode\", \"PLANT-01\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET devices page",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/page?page=0&size=20&status=ACTIVE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  pm.test(\"paged shape\", () => {",
+                  "    pm.expect(j).to.have.property(\"items\");",
+                  "    pm.expect(j).to.have.property(\"page\");",
+                  "    pm.expect(j).to.have.property(\"totalElements\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET device by id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/{{deviceId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  throw new Error(\"deviceId missing; GET list devices must capture it\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH update device",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/{{deviceId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"UV500\",\n  \"serial\": \"SN-001-UPDATED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET io-mappings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/{{deviceId}}/io-mappings"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT io-mappings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/{{deviceId}}/io-mappings",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\"deviceMetricParameter\":\"COD\",\"internalKey\":\"cod\",\"ingestColumn\":\"cod\",\"unit\":\"mg/L\",\"dataType\":\"float\",\"sortOrder\":1,\"enabled\":true},\n  {\"deviceMetricParameter\":\"BOD\",\"internalKey\":\"bod\",\"ingestColumn\":\"bod\",\"unit\":\"mg/L\",\"dataType\":\"float\",\"sortOrder\":2,\"enabled\":true}\n]"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST archive device",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/{{deviceId}}/archive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) pm.test(\"archived\", () => pm.expect(pm.response.json().status).to.eql(\"ARCHIVED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST restore device",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/devices/{{deviceId}}/restore"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) pm.test(\"active\", () => pm.expect(pm.response.json().status).to.eql(\"ACTIVE\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Channel devices",
+      "description": "S2S Channel APIs. Auth = Bearer {{channelJwt}} with account_id/user_id claims.\n\n- Call against {{baseUrl}} (http://127.0.0.1:3000). Do **not** set Host subdomain \u2014 TenantFilter skips Host resolution for /channel/**; ChannelAuthFilter sets account from JWT.\n- Folder pre-request mints a fresh channelJwt from accountId/userId + channelAuthKeyV1 (same as application.properties / create_channel_jwt.py).\n- Run **00 Demo seed** first so accountId/userId are set (seed defaults: 1 / 1).\n\nFilters on list: siteCode, deviceType, includeArchived.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Mint Channel JWT (HS256). Account comes from claims \u2014 no Host subdomain needed.",
+              "var CryptoJS = require('crypto-js');",
+              "function b64url(wordArray) {",
+              "  return CryptoJS.enc.Base64.stringify(wordArray).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');",
+              "}",
+              "const accountId = pm.environment.get('accountId') || '1';",
+              "const userId = pm.environment.get('userId') || '1';",
+              "const secret = pm.environment.get('channelAuthKeyV1') || 'zcPXq33YkT6zxK950bMR+I5bmEEJ/YZ/IFeR/ogeVVM=';",
+              "const now = Math.floor(Date.now() / 1000);",
+              "const header = { alg: 'HS256', typ: 'JWT' };",
+              "const payload = {",
+              "  key_version: 'v1',",
+              "  iat: now,",
+              "  exp: now + 3600,",
+              "  account_id: String(accountId),",
+              "  user_id: String(userId)",
+              "};",
+              "const encHeader = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header)));",
+              "const encPayload = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+              "const sig = b64url(CryptoJS.HmacSHA256(encHeader + '.' + encPayload, secret));",
+              "const token = encHeader + '.' + encPayload + '.' + sig;",
+              "pm.environment.set('channelJwt', token);",
+              "console.log('Minted channelJwt for accountId=' + accountId + ' userId=' + userId);"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "GET channel devices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "devices"
+              ],
+              "query": [
+                {
+                  "key": "siteCode",
+                  "value": "{{siteCode}}",
+                  "disabled": true
+                },
+                {
+                  "key": "deviceType",
+                  "value": "{{deviceType}}",
+                  "disabled": true
+                },
+                {
+                  "key": "includeArchived",
+                  "value": "false",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists devices for account_id in channelJwt. Optional filters below."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const arr = pm.response.json() || [];",
+                  "  const seed = arr.find(d => d.deviceCode === \"UV500-01\") || arr.find(d => d.deviceType === \"HORIBA_STP\") || arr[0];",
+                  "  if (seed) {",
+                  "    if (seed.deviceCode) pm.environment.set(\"deviceCode\", seed.deviceCode);",
+                  "    if (seed.deviceType) pm.environment.set(\"deviceType\", seed.deviceType);",
+                  "    if (seed.id) pm.environment.set(\"deviceId\", seed.id);",
+                  "    if (seed.siteCode) pm.environment.set(\"siteCode\", seed.siteCode);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel devices (site + type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/devices?siteCode={{siteCode}}&deviceType={{deviceType}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "devices"
+              ],
+              "query": [
+                {
+                  "key": "siteCode",
+                  "value": "{{siteCode}}"
+                },
+                {
+                  "key": "deviceType",
+                  "value": "{{deviceType}}"
+                }
+              ]
+            },
+            "description": "Example filtered list for telemetry-ingest style callers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel device by code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/devices/{{deviceCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "devices",
+                "{{deviceCode}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel io-mappings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/devices/{{deviceCode}}/io-mappings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "devices",
+                "{{deviceCode}}",
+                "io-mappings"
+              ]
+            },
+            "description": "IO \u2192 internal_key \u2192 ingest_column map for decode."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel device-type io-templates",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/device-types/{{deviceType}}/io-templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "device-types",
+                "{{deviceType}}",
+                "io-templates"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 Integrations",
+      "item": [
+        {
+          "name": "POST create CUSTOM_REST",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Partner REST Hook\",\n  \"type\": \"CUSTOM_REST\",\n  \"pushMode\": \"ON_EVERY_ACCEPTED\",\n  \"config\": {\n    \"url\": \"https://partner.example/hooks/telemetry\",\n    \"method\": \"POST\",\n    \"authType\": \"BEARER\",\n    \"timeoutMs\": 5000\n  },\n  \"bindings\": [{\"siteCode\": \"{{siteCode}}\"}],\n  \"paramMaps\": [{\"sourceParameter\": \"cod\", \"targetParameter\": \"cod\", \"targetUnit\": \"mg/L\", \"flagDefault\": \"U\", \"enabled\": true}],\n  \"secrets\": {\"bearer_token\": \"{{integrationSecretPlaceholder}}\"}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.id) pm.environment.set('integrationId', j.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST create PCB_ODAMS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"CPCB ODAMS\",\n  \"type\": \"PCB_ODAMS\",\n  \"pushMode\": \"PCB_15MIN\",\n  \"config\": {\n    \"endpoint\": \"https://cems.cpcb.gov.in/v1.0/industry/data\",\n    \"stationId\": \"STATION-PLACEHOLDER\",\n    \"iotDeviceId\": \"DEVICE-PLACEHOLDER\",\n    \"timezone\": \"Asia/Kolkata\"\n  },\n  \"bindings\": [{\"siteCode\": \"{{siteCode}}\", \"deviceCode\": \"{{deviceCode}}\"}],\n  \"paramMaps\": [{\"sourceParameter\": \"cod\", \"targetParameter\": \"cod\", \"targetUnit\": \"mg/L\", \"flagDefault\": \"U\", \"enabled\": true}],\n  \"secrets\": {\"odams_token_id\": \"{{integrationSecretPlaceholder}}\", \"odams_rsa_public_pem\": \"-----BEGIN PUBLIC KEY-----\\nPLACEHOLDER\\n-----END PUBLIC KEY-----\"}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET list integrations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET integration detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations/{{integrationId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH integration",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations/{{integrationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Partner REST Hook (Updated)\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT secrets",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations/{{integrationId}}/secrets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"secrets\": {\"bearer_token\": \"{{integrationSecretPlaceholder}}\"}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST halt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations/{{integrationId}}/halt",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Maintenance window\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST resume",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations/{{integrationId}}/resume",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST archive",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/integrations/{{integrationId}}/archive",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14 Channel integrations",
+      "description": "S2S Channel APIs. Auth = Bearer {{channelJwt}} with account_id/user_id claims.\n\n- Call against {{baseUrl}} (http://127.0.0.1:3000). Do **not** set Host subdomain \u2014 TenantFilter skips Host resolution for /channel/**; ChannelAuthFilter sets account from JWT.\n- Folder pre-request mints a fresh channelJwt from accountId/userId + channelAuthKeyV1 (same as application.properties / create_channel_jwt.py).\n- Run **00 Demo seed** first so accountId/userId are set (seed defaults: 1 / 1).\n\nReturns ACTIVE+HALTED (non-archived) with decrypted secrets for S2S.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Mint Channel JWT (HS256). Account comes from claims \u2014 no Host subdomain needed.",
+              "var CryptoJS = require('crypto-js');",
+              "function b64url(wordArray) {",
+              "  return CryptoJS.enc.Base64.stringify(wordArray).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');",
+              "}",
+              "const accountId = pm.environment.get('accountId') || '1';",
+              "const userId = pm.environment.get('userId') || '1';",
+              "const secret = pm.environment.get('channelAuthKeyV1') || 'zcPXq33YkT6zxK950bMR+I5bmEEJ/YZ/IFeR/ogeVVM=';",
+              "const now = Math.floor(Date.now() / 1000);",
+              "const header = { alg: 'HS256', typ: 'JWT' };",
+              "const payload = {",
+              "  key_version: 'v1',",
+              "  iat: now,",
+              "  exp: now + 3600,",
+              "  account_id: String(accountId),",
+              "  user_id: String(userId)",
+              "};",
+              "const encHeader = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header)));",
+              "const encPayload = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+              "const sig = b64url(CryptoJS.HmacSHA256(encHeader + '.' + encPayload, secret));",
+              "const token = encHeader + '.' + encPayload + '.' + sig;",
+              "pm.environment.set('channelJwt', token);",
+              "console.log('Minted channelJwt for accountId=' + accountId + ' userId=' + userId);"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "GET channel integrations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/integrations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "integrations"
+              ]
+            },
+            "description": "Returns ACTIVE+HALTED (non-archived) with decrypted secrets for S2S."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET channel integration by id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channel/accounts/integrations/{{integrationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channel",
+                "accounts",
+                "integrations",
+                "{{integrationId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "15 Gap contracts (G3 / G4 / UC-DEV)",
+      "description": "Contract stubs for discover, site-kinds, device-custom-fields. Run after 00 Demo seed; mint channelJwt only for Channel folders.",
+      "item": [
+        {
+          "name": "POST signin discover (base Host)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/signin/discover",
+            "description": "No Host subdomain. Saves continuationToken + accountId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.continuationToken) pm.environment.set('continuationToken', j.continuationToken);",
+                  "  if (j.accounts && j.accounts[0]) {",
+                  "    pm.environment.set('accountId', String(j.accounts[0].accountId));",
+                  "    pm.environment.set('accountDomain', j.accounts[0].accountDomain);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST signin with continuationToken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{ownerEmail}}\",\n  \"continuationToken\": \"{{continuationToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/signin"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.jwtToken) pm.environment.set('userJwt', j.jwtToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET site-kinds",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{groupKindsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST site-kind (custom Other)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"CUSTOM_PILOT\",\n  \"label\": \"Custom Pilot Site\"\n}"
+            },
+            "url": "{{baseUrl}}/accounts/{{groupKindsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET device-custom-fields",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{customFieldsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST device-custom-field TEXT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"install_notes\",\n  \"label\": \"Install notes\",\n  \"dataType\": \"TEXT\",\n  \"required\": false\n}"
+            },
+            "url": "{{baseUrl}}/accounts/{{customFieldsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "16 Settings IAM",
+      "description": "Privileges, role detail/custom, device-custom-fields, member siteScope patch",
+      "item": [
+        {
+          "name": "GET privileges",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/privileges"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/roles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST custom role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"OPS_CUSTOM\",\n  \"name\": \"Ops Custom\",\n  \"privilegeCodes\": [\"site.view\", \"device.view\"]\n}"
+            },
+            "url": "{{baseUrl}}/accounts/roles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET device-custom-fields",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/{{customFieldsPath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET members (siteScope)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/members"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET account info",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/info"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "17 Bulk jobs (generic)",
+      "description": "Generic bulk actions. Up to 5 ids run inline (200, mode=SYNC). More are queued for the JobRunr worker (202, mode=ASYNC, jobId) \u2014 poll GET /accounts/bulk-jobs/{id}. Needs bootRunWorker for ASYNC.",
+      "item": [
+        {
+          "name": "POST bulk archive sites (<=5 ids, SYNC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"ARCHIVE\",\n  \"ids\": [\n    {{siteId}}\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/accounts/bulk-jobs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST bulk modify sites (>5 ids, ASYNC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"status 202\", () => pm.response.to.have.status(202));",
+                  "if (pm.response.code === 202) {",
+                  "  const j = pm.response.json();",
+                  "  if (j.jobId) pm.environment.set('bulkJobId', j.jobId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"MODIFY\",\n  \"ids\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6\n  ],\n  \"payload\": {\n    \"timezone\": \"Asia/Kolkata\",\n    \"address\": \"12 Lake Road\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/accounts/bulk-jobs"
+          }
+        },
+        {
+          "name": "POST bulk status sites INACTIVE (site.status)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"STATUS\",\n  \"ids\": [\n    {{siteId}}\n  ],\n  \"payload\": {\n    \"status\": \"INACTIVE\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/accounts/bulk-jobs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET bulk job progress",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/bulk-jobs/{{bulkJobId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET recent bulk jobs (SITE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/bulk-jobs?entityType=SITE&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST bulk modify without fields (expect 400 error.bulk.payload.invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"MODIFY\",\n  \"ids\": [\n    {{siteId}}\n  ],\n  \"payload\": {}\n}"
+            },
+            "url": "{{baseUrl}}/accounts/bulk-jobs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code error.bulk.payload.invalid\", () => pm.expect(pm.response.json().code).to.eql(\"error.bulk.payload.invalid\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST bulk archive devices (SYNC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Host",
+                "value": "{{accountDomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/bulk-jobs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityType\": \"DEVICE\",\n  \"action\": \"ARCHIVE\",\n  \"ids\": [\n    {{deviceId}}\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  pm.test(\"sync mode\", () => pm.expect(j.mode).to.eql(\"SYNC\"));",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

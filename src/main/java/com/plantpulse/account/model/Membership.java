@@ -39,8 +39,8 @@ public class Membership {
     private MembershipStatus status;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "site_scope_mode", nullable = false, length = 32)
-    private SiteScopeMode siteScopeMode = SiteScopeMode.SELECTED;
+    @Column(name = "group_scope_mode", nullable = false, length = 32)
+    private GroupScopeMode groupScopeMode = GroupScopeMode.SELECTED;
 
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
@@ -58,8 +58,8 @@ public class Membership {
         if (createdAt == null) {
             createdAt = OffsetDateTime.now();
         }
-        if (siteScopeMode == null) {
-            siteScopeMode = SiteScopeMode.SELECTED;
+        if (groupScopeMode == null) {
+            groupScopeMode = GroupScopeMode.SELECTED;
         }
     }
 

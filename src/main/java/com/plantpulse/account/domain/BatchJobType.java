@@ -14,7 +14,8 @@ public enum BatchJobType {
     ACCOUNT_EVENT_PUBLISH("account_event_publish", "accountEventPublish", "AccountEventPublisherWorker"),
     BULK_ACCOUNT_SYNC("bulk_account_sync", "bulkAccountSync", "BulkAccountSyncWorker"),
     USER_EVENT_PUBLISH("user_event_publish", "userEventPublish", "UserEventPublisherWorker"),
-    MEMBERSHIP_EVENT_PUBLISH("membership_event_publish", "membershipEventPublish", "MembershipEventPublisherWorker");
+    MEMBERSHIP_EVENT_PUBLISH("membership_event_publish", "membershipEventPublish", "MembershipEventPublisherWorker"),
+    BULK_ACTION("bulk_action", "bulkAction", "BulkActionJobWorker");
     
     private final String name;
     private final String propertyKey;

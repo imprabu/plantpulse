@@ -28,13 +28,14 @@ For production, set `CHANGE_ME` hosts in `values-production.yaml` (or override w
 
 ## Prerequisites (dev / staging on minikube)
 
-1. Postgres + Redis reachable from the cluster (e.g. Podman on the host):
+1. Host Postgres + Redis reachable from the cluster:
 
    ```bash
-   podman compose up -d postgres redis
+   ./scripts/setup-local-postgres.sh   # host Postgres role/db
+   podman compose up -d redis          # Redis only (no Compose Postgres)
    ```
 
-   Default values use `host.minikube.internal` so pods can reach host-published `5432` / `6379`.
+   Default values use `host.minikube.internal` so pods can reach host `5432` / published Redis `6379`.
 
 2. Minikube + Helm:
 

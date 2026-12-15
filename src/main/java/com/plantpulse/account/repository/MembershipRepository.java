@@ -32,6 +32,10 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
     List<Membership> findAllWithRoles();
     
     List<Membership> findByAccountId(Long accountId);
+
+    long countByRoleIdAndStatusNot(Long roleId, com.plantpulse.account.model.MembershipStatus status);
+
+    long countByRoleId(Long roleId);
     
     /**
      * Find all active memberships for an account with eagerly loaded role, user, and account.

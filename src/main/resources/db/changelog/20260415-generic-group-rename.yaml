@@ -1,0 +1,172 @@
+databaseChangeLog:
+  # Forward-only Site→Group rename (generic bundles). No data drops.
+  # Historical changelogs keep original names; this changeset renames in place.
+
+  - changeSet:
+      id: 20260415-rename-sites-to-groups
+      author: plantpulse
+      comment: Rename sites table and related indexes/constraints to groups
+      changes:
+        - renameTable:
+            oldTableName: sites
+            newTableName: groups
+        - sql:
+            sql: |
+              ALTER INDEX IF EXISTS idx_sites_account_id RENAME TO idx_groups_account_id;
+              ALTER INDEX IF EXISTS idx_sites_status_archived_at RENAME TO idx_groups_status_archived_at;
+              ALTER TABLE groups RENAME CONSTRAINT uk_sites_account_code TO uk_groups_account_code;
+
+  - changeSet:
+      id: 20260415-rename-membership-sites-to-groups
+      author: plantpulse
+      comment: membership_sites → membership_groups; site_id → group_id; memberships.site_scope_mode → group_scope_mode
+      changes:
+        - renameColumn:
+            tableName: memberships
+            oldColumnName: site_scope_mode
+            newColumnName: group_scope_mode
+        - renameTable:
+            oldTableName: membership_sites
+            newTableName: membership_groups
+        - renameColumn:
+            tableName: membership_groups
+            oldColumnName: site_id
+            newColumnName: group_id
+        - sql:
+            sql: |
+              ALTER TABLE membership_groups RENAME CONSTRAINT uk_membership_sites TO uk_membership_groups;
+              ALTER INDEX IF EXISTS idx_membership_sites_membership RENAME TO idx_membership_groups_membership;
+              UPDATE memberships SET group_scope_mode = 'ALL_GROUPS' WHERE group_scope_mode = 'ALL_SITES';
+
+  - changeSet:
+      id: 20260415-rename-devices-site-to-group
+      author: plantpulse
+      comment: devices.site_id → group_id; archived_with_site → archived_with_group
+      changes:
+        - renameColumn:
+            tableName: devices
+            oldColumnName: site_id
+            newColumnName: group_id
+        - renameColumn:
+            tableName: devices
+            oldColumnName: archived_with_site
+            newColumnName: archived_with_group
+        - sql:
+            sql: |
+              ALTER TABLE devices RENAME CONSTRAINT uk_devices_site_device_code TO uk_devices_group_device_code;
+              ALTER INDEX IF EXISTS idx_devices_site_id RENAME TO idx_devices_group_id;
+
+  - changeSet:
+      id: 20260415-rename-site-purges-to-group-purges
+      author: plantpulse
+      changes:
+        - renameTable:
+            oldTableName: site_purges
+            newTableName: group_purges
+        - renameColumn:
+            tableName: group_purges
+            oldColumnName: site_id
+            newColumnName: group_id
+        - renameColumn:
+            tableName: group_purges
+            oldColumnName: site_code
+            newColumnName: group_code
+        - sql:
+            sql: |
+              ALTER INDEX IF EXISTS idx_site_purges_account_purged_at RENAME TO idx_group_purges_account_purged_at;
+
+  - changeSet:
+      id: 20260415-rename-industry-account-site-kinds
+      author: plantpulse
+      changes:
+        - renameTable:
+            oldTableName: industry_site_kinds
+            newTableName: industry_group_kinds
+        - renameTable:
+            oldTableName: account_site_kinds
+            newTableName: account_group_kinds
+        - sql:
+            sql: |
+              ALTER TABLE industry_group_kinds RENAME CONSTRAINT uq_industry_site_kinds_code TO uq_industry_group_kinds_code;
+              ALTER TABLE account_group_kinds RENAME CONSTRAINT uq_account_site_kinds_code TO uq_account_group_kinds_code;
+
+  - changeSet:
+      id: 20260415-rename-integration-bindings-site-code
+      author: plantpulse
+      comment: integration_bindings.site_code → group_code
+      changes:
+        - renameColumn:
+            tableName: integration_bindings
+            oldColumnName: site_code
+            newColumnName: group_code
+
+  - changeSet:
+      id: 20260415-custom-field-defs-generic
+      author: plantpulse
+      comment: device_custom_field_defs → custom_field_defs with entity_type (default DEVICE)
+      changes:
+        - renameTable:
+            oldTableName: device_custom_field_defs
+            newTableName: custom_field_defs
+        - addColumn:
+            tableName: custom_field_defs
+            columns:
+              - column:
+                  name: entity_type
+                  type: VARCHAR(32)
+                  defaultValue: DEVICE
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: |
+              UPDATE custom_field_defs SET entity_type = 'DEVICE' WHERE entity_type IS NULL OR entity_type = '';
+              ALTER TABLE custom_field_defs DROP CONSTRAINT IF EXISTS uq_device_custom_field_defs_key;
+              ALTER TABLE custom_field_defs ADD CONSTRAINT uq_custom_field_defs_key UNIQUE (account_id, entity_type, key);
+
+  - changeSet:
+      id: 20260415-custom-field-values-generic
+      author: plantpulse
+      comment: device_custom_field_values → custom_field_values; device_id → entity_id
+      changes:
+        - renameTable:
+            oldTableName: device_custom_field_values
+            newTableName: custom_field_values
+        - renameColumn:
+            tableName: custom_field_values
+            oldColumnName: device_id
+            newColumnName: entity_id
+        - sql:
+            sql: |
+              ALTER TABLE custom_field_values DROP CONSTRAINT IF EXISTS uq_device_custom_field_values;
+              ALTER TABLE custom_field_values ADD CONSTRAINT uq_custom_field_values UNIQUE (entity_id, field_def_id);
+
+  - changeSet:
+      id: 20260415-privilege-codes-site-to-group
+      author: plantpulse
+      comment: privileges site.* → group.*; category site → group
+      changes:
+        - sql:
+            sql: |
+              UPDATE privileges
+              SET code = 'group.' || substring(code from 6),
+                  category = CASE WHEN category = 'site' THEN 'group' ELSE category END,
+                  name = replace(replace(name, 'Site', 'Group'), 'site', 'group'),
+                  description = replace(replace(description, 'Site', 'Group'), 'site', 'group')
+              WHERE code LIKE 'site.%';
+
+  - changeSet:
+      id: 20260415-bulk-jobs-entity-type-site-to-group
+      author: plantpulse
+      comment: bulk_jobs.entity_type SITE → GROUP
+      changes:
+        - sql:
+            sql: |
+              UPDATE bulk_jobs SET entity_type = 'GROUP' WHERE entity_type = 'SITE';
+
+  - changeSet:
+      id: 20260415-casbin-note
+      author: plantpulse
+      comment: Casbin policies are rebuilt from privileges/memberships (Redis cache); no durable casbin_rule table to migrate
+      changes:
+        - sql:
+            sql: SELECT 1;

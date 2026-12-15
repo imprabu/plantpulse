@@ -62,12 +62,14 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-crit: var(--crit);
+  --shadow-tile: var(--tile-shadow);
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 :root {
-  --radius: 0.375rem;
+  --radius: 0.5rem;
+  --tile-shadow: 0 2px 8px oklch(0.2 0.02 255 / 4%);
   --background: oklch(0.985 0.003 250);
   --foreground: oklch(0.2 0.02 255);
   --card: oklch(1 0 0);
@@ -106,6 +108,7 @@
 }
 
 .dark {
+  --tile-shadow: 0 2px 8px oklch(0.08 0.01 255 / 16%);
   --background: oklch(0.17 0.012 255);
   --foreground: oklch(0.95 0.005 250);
   --card: oklch(0.205 0.013 255);
@@ -153,4 +156,29 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
+}
+
+@utility bento-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+@utility bento-tile {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--tile-shadow);
+}
+
+@utility bento-stat {
+  min-width: 0;
+  min-height: 104px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 1rem;
+  box-shadow: var(--tile-shadow);
 }

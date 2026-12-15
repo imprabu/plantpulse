@@ -83,9 +83,9 @@ def main():
         print("You can use this token in the Authorization header:")
         print(f"Authorization: Bearer {token}")
         print()
-        print("Note: If account_id is not in the token, the system will look up the account")
-        print("      using the domain from the Host header.")
-        print("      If user_id is not in the token, the system will extract it from the")
+        print("Note: Prefer including account_id in the token (S2S). /channel/** does not")
+        print("      require a Host subdomain — ChannelAuthFilter resolves account from JWT.")
+        print("      If user_id is not in the token, the system may extract it from the")
         print("      request body JWT token (for POST requests).")
         
         return token
