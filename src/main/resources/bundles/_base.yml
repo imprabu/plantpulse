@@ -1,0 +1,35 @@
+icon: box
+terminology:
+  en:
+    group:       { singular: Group, plural: Groups }
+    device:      { singular: Device, plural: Devices }
+    metric:      { singular: Metric, plural: Metrics }
+    groupKind:   { singular: Type, plural: Types }
+    deviceType:  { singular: Device type, plural: Device types }
+    member:      { singular: Member, plural: Members }
+    integration: { singular: Integration, plural: Integrations }
+    report:      { singular: Report, plural: Reports }
+    dashboardTitle: Overview
+    appTagline: Device and signal monitoring
+    emptyGroups: "No {groups.lower} yet"
+    emptyDevices: "No {devices.lower} yet"
+groupKinds:
+  - { code: OTHER, label: Other }
+customFields: { group: [], device: [] }
+measurements: { defaultRange: PT24H }
+reports: []
+integrations: { connectors: [CUSTOM_REST] }
+roles:
+  ACCOUNT_ADMIN: { label: Account Admin, description: "Account owner with full privileges across all {groups.lower}" }
+  ADMIN:         { label: Admin, description: "{group} administrator with management privileges on assigned {groups.lower}" }
+  USER:          { label: User, description: "Operator with read access on assigned {groups.lower}" }
+features: { measurements: true, reports: true, integrations: true, archive: true, bulk: true }
+signup: { questions: [] }
+itemDefaults:
+  groupKinds:        { icon: folder, active: true }
+  metrics:           { dataType: number, decimals: 2, chart: line, active: true }
+  deviceTypes:       { decoder: json-default, active: true, io: [] }
+  customFields:      { required: false, active: true }
+  dashboard.widgets: { size: md }
+  reports:           { active: true }
+  signup.questions:  { required: false }

@@ -60,6 +60,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Exclude authentication endpoints
         boolean shouldSkip = path.equals("/accounts/signup") || path.equals("/accounts/activate") || 
                path.equals("/accounts/activate/validate-token") || path.equals("/accounts/signin") ||
+               path.equals("/accounts/signin/discover") ||
+               path.equals("/accounts/bundles") || path.startsWith("/accounts/bundles/") || // Public catalog for signup
                path.equals("/accounts/session") || path.equals("/accounts/validate-session") ||
                path.equals("/accounts/signout") || path.equals("/accounts/invalidate-all-sessions") ||
                path.equals("/accounts/logout") || path.equals("/accounts/logout-all") ||

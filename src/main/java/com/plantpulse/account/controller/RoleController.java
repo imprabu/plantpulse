@@ -1,101 +1,131 @@
 package com.plantpulse.account.controller;
 
+import com.plantpulse.account.dto.CreateCustomRoleRequest;
+import com.plantpulse.account.dto.ReplaceRolePrivilegesRequest;
 import com.plantpulse.account.dto.RoleResponse;
+import com.plantpulse.account.dto.UpdateCustomRoleRequest;
 import com.plantpulse.account.exception.ApiException;
+import com.plantpulse.account.service.AuthorizationService;
 import com.plantpulse.account.service.RoleService;
 import com.plantpulse.account.util.LoggingUtils;
-import java.util.List;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.List;
 
 @RestController
 @RequestMapping({"/accounts/roles", "/api/accounts/roles", "/channel/accounts/roles"})
-@Tag(name = "Role Management", description = "Role management including listing available roles")
+@Tag(name = "Role Management", description = "Role listing and custom role privilege management")
 public class RoleController {
 
     private static final Logger logger = LoggerFactory.getLogger(RoleController.class);
     private final RoleService roleService;
+    private final AuthorizationService authorizationService;
 
-    public RoleController(RoleService roleService) {
+    public RoleController(RoleService roleService, AuthorizationService authorizationService) {
         this.roleService = roleService;
-        LoggingUtils.logMethodEntry(logger, "RoleController");
+        this.authorizationService = authorizationService;
     }
 
     @GetMapping(produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
-    @Operation(
-        summary = "List account roles",
-        description = "Retrieves a list of all active roles (system + custom) for the current account. Used for role selection in invite member and member management.",
-        responses = {
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                responseCode = "200",
-                description = "Roles retrieved successfully",
-                content = @io.swagger.v3.oas.annotations.media.Content(
-                    mediaType = "application/json",
-                    schema = @io.swagger.v3.oas.annotations.media.Schema(
-                        type = "array",
-                        implementation = RoleResponse.class
-                    ),
-                    examples = @io.swagger.v3.oas.annotations.media.ExampleObject(
-                        name = "RolesList",
-                        value = "[{\n  \"id\": 1,\n  \"code\": \"ORG_ADMIN\",\n  \"name\": \"Org Admin\",\n  \"description\": \"Organization Administrator with full privileges\",\n  \"roleType\": \"SYSTEM\",\n  \"isCustom\": false,\n  \"hierarchyLevel\": 1\n}]"
-                    )
-                )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                responseCode = "401",
-                description = "Unauthorized - Invalid or expired authentication",
-                content = @io.swagger.v3.oas.annotations.media.Content(
-                    mediaType = "application/json",
-                    schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = com.plantpulse.account.dto.ErrorResponse.class)
-                )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                responseCode = "403",
-                description = "Forbidden - Insufficient permissions",
-                content = @io.swagger.v3.oas.annotations.media.Content(
-                    mediaType = "application/json",
-                    schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = com.plantpulse.account.dto.ErrorResponse.class)
-                )
-            )
-        }
-    )
+    @Operation(summary = "List account roles")
     @SecurityRequirement(name = "bearerAuth")
     @SecurityRequirement(name = "cookieAuth")
     public ResponseEntity<List<RoleResponse>> listRoles(
         @RequestHeader(name = "Authorization", required = false) String authorization
     ) {
-        try {
-            ServletRequestAttributes attr = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
-            Object accountIdAttr = attr.getRequest().getAttribute("accountId");
-            if (accountIdAttr == null) {
-                throw new ApiException("error.account.notfound");
-            }
-            Long accountId = (Long) accountIdAttr;
-            LoggingUtils.logMethodEntry(logger, "listRoles", "accountId", accountId);
-            List<RoleResponse> roles = roleService.listRoles(accountId);
-            LoggingUtils.logMethodExit(logger, "listRoles", roles);
-            return ResponseEntity
-                .ok()
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .body(roles);
-        } catch (ApiException e) {
-            logger.error("=== listRoles: ApiException: {} ===", e.getMessage(), e);
-            throw e;
-        } catch (Exception e) {
-            logger.error("=== listRoles: Unexpected exception ===", e);
-            throw new ApiException("error.internal", "An unexpected error occurred: " + e.getMessage());
+        Long accountId = requireAccountId();
+        return ResponseEntity.ok(roleService.listRoles(accountId));
+    }
+
+    @GetMapping(value = "/{roleId}", produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get role detail with privileges")
+    @SecurityRequirement(name = "bearerAuth")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<RoleResponse> getRole(@PathVariable Long roleId,
+                                                @RequestAttribute("accountId") Long accountId,
+                                                @RequestAttribute("userId") Long userId) {
+        requireAny(userId, accountId, "role.read", "account.settings", "role.manage");
+        return ResponseEntity.ok(roleService.getRole(accountId, roleId));
+    }
+
+    @PostMapping(consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE,
+        produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Create CUSTOM role")
+    @SecurityRequirement(name = "bearerAuth")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<RoleResponse> create(@RequestAttribute("accountId") Long accountId,
+                                               @RequestAttribute("userId") Long userId,
+                                               @Valid @RequestBody CreateCustomRoleRequest request) {
+        requireAny(userId, accountId, "role.manage", "account.settings");
+        return ResponseEntity.ok(roleService.createCustomRole(accountId, request));
+    }
+
+    @PatchMapping(value = "/{roleId}", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE,
+        produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Update CUSTOM role metadata")
+    @SecurityRequirement(name = "bearerAuth")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<RoleResponse> update(@PathVariable Long roleId,
+                                               @RequestAttribute("accountId") Long accountId,
+                                               @RequestAttribute("userId") Long userId,
+                                               @RequestBody UpdateCustomRoleRequest request) {
+        requireAny(userId, accountId, "role.manage", "account.settings");
+        return ResponseEntity.ok(roleService.updateCustomRole(accountId, roleId, request));
+    }
+
+    @PutMapping(value = "/{roleId}/privileges", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE,
+        produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Replace privileges on CUSTOM role")
+    @SecurityRequirement(name = "bearerAuth")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<RoleResponse> replacePrivileges(@PathVariable Long roleId,
+                                                          @RequestAttribute("accountId") Long accountId,
+                                                          @RequestAttribute("userId") Long userId,
+                                                          @Valid @RequestBody ReplaceRolePrivilegesRequest request) {
+        requireAny(userId, accountId, "role.manage", "account.settings");
+        return ResponseEntity.ok(roleService.replacePrivileges(accountId, roleId, request));
+    }
+
+    @DeleteMapping("/{roleId}")
+    @Operation(summary = "Deactivate CUSTOM role")
+    @SecurityRequirement(name = "bearerAuth")
+    @SecurityRequirement(name = "cookieAuth")
+    public ResponseEntity<Void> deactivate(@PathVariable Long roleId,
+                                           @RequestAttribute("accountId") Long accountId,
+                                           @RequestAttribute("userId") Long userId) {
+        requireAny(userId, accountId, "role.manage", "account.settings");
+        roleService.deactivateCustomRole(accountId, roleId);
+        return ResponseEntity.noContent().build();
+    }
+
+    private Long requireAccountId() {
+        ServletRequestAttributes attr = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
+        Object accountIdAttr = attr.getRequest().getAttribute("accountId");
+        if (accountIdAttr == null) {
+            throw new ApiException("error.account.notfound");
         }
+        return (Long) accountIdAttr;
+    }
+
+    private void requireAny(Long userId, Long accountId, String... privileges) {
+        if (userId == null || accountId == null) {
+            throw new ApiException("error.authorization");
+        }
+        for (String p : privileges) {
+            if (authorizationService.hasPrivilege(userId, accountId, p)) {
+                return;
+            }
+        }
+        LoggingUtils.logSecurityEvent(logger, "ROLE_AUTHZ_DENIED", "FAILED", "userId", userId);
+        throw new ApiException("error.authorization");
     }
 }
-
-

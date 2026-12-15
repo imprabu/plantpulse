@@ -1,0 +1,290 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260328-integration-privileges
+      author: plantpulse
+      comment: KAN-20 integration.view / integration.manage
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO privileges (code, name, description, category, is_system_privilege)
+              SELECT v.code, v.name, v.description, v.category, false
+              FROM (
+                SELECT 'integration.view' AS code, 'View Integrations' AS name, 'View outbound integrations' AS description, 'integration' AS category UNION ALL
+                SELECT 'integration.manage', 'Manage Integrations', 'Create and manage outbound integrations', 'integration'
+              ) v
+              WHERE NOT EXISTS (SELECT 1 FROM privileges p WHERE p.code = v.code);
+
+  - changeSet:
+      id: 20260328-assign-integration-privileges-existing-roles
+      author: plantpulse
+      comment: Backfill integration privileges onto existing PLANTPULSE roles
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO role_privileges (role_id, privilege_id)
+              SELECT r.id, p.id
+              FROM roles r
+              CROSS JOIN privileges p
+              WHERE p.code IN ('integration.view', 'integration.manage')
+                AND r.code = 'ACCOUNT_ADMIN'
+                AND NOT EXISTS (
+                  SELECT 1 FROM role_privileges rp
+                  WHERE rp.role_id = r.id AND rp.privilege_id = p.id
+                );
+
+              INSERT INTO role_privileges (role_id, privilege_id)
+              SELECT r.id, p.id
+              FROM roles r
+              CROSS JOIN privileges p
+              WHERE p.code IN ('integration.view', 'integration.manage')
+                AND r.code = 'ADMIN'
+                AND NOT EXISTS (
+                  SELECT 1 FROM role_privileges rp
+                  WHERE rp.role_id = r.id AND rp.privilege_id = p.id
+                );
+
+              INSERT INTO role_privileges (role_id, privilege_id)
+              SELECT r.id, p.id
+              FROM roles r
+              CROSS JOIN privileges p
+              WHERE p.code = 'integration.view'
+                AND r.code = 'USER'
+                AND NOT EXISTS (
+                  SELECT 1 FROM role_privileges rp
+                  WHERE rp.role_id = r.id AND rp.privilege_id = p.id
+                );
+
+  - changeSet:
+      id: 20260328-create-integrations
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: integrations
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: push_status
+                  type: varchar(32)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: lifecycle
+                  type: varchar(32)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: push_mode
+                  type: varchar(32)
+                  defaultValue: ON_EVERY_ACCEPTED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: interval_seconds
+                  type: int
+              - column:
+                  name: config
+                  type: jsonb
+              - column:
+                  name: created_by_user_id
+                  type: bigint
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+              - column:
+                  name: halted_at
+                  type: timestamp
+              - column:
+                  name: halted_by_user_id
+                  type: bigint
+              - column:
+                  name: resumed_at
+                  type: timestamp
+              - column:
+                  name: resumed_by_user_id
+                  type: bigint
+              - column:
+                  name: last_push_status_summary
+                  type: varchar(512)
+        - createIndex:
+            tableName: integrations
+            indexName: idx_integrations_account_id
+            columns:
+              - column:
+                  name: account_id
+        - createIndex:
+            tableName: integrations
+            indexName: idx_integrations_account_lifecycle
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: lifecycle
+
+  - changeSet:
+      id: 20260328-create-integration-bindings
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: integration_bindings
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: integration_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: site_code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_code
+                  type: varchar(64)
+        - addUniqueConstraint:
+            tableName: integration_bindings
+            columnNames: integration_id, site_code, device_code
+            constraintName: uk_integration_bindings_scope
+        - createIndex:
+            tableName: integration_bindings
+            indexName: idx_integration_bindings_integration_id
+            columns:
+              - column:
+                  name: integration_id
+
+  - changeSet:
+      id: 20260328-create-integration-param-maps
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: integration_param_maps
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: integration_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_parameter
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_profile_version
+                  type: varchar(64)
+              - column:
+                  name: target_parameter
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target_unit
+                  type: varchar(64)
+              - column:
+                  name: flag_default
+                  type: varchar(8)
+                  defaultValue: U
+              - column:
+                  name: enabled
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: integration_param_maps
+            indexName: idx_integration_param_maps_integration_id
+            columns:
+              - column:
+                  name: integration_id
+
+  - changeSet:
+      id: 20260328-create-integration-secrets
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: integration_secrets
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: integration_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: key_name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ciphertext
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: key_version
+                  type: int
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: integration_secrets
+            columnNames: integration_id, key_name
+            constraintName: uk_integration_secrets_key
+        - createIndex:
+            tableName: integration_secrets
+            indexName: idx_integration_secrets_integration_id
+            columns:
+              - column:
+                  name: integration_id

@@ -91,6 +91,9 @@ public class GlobalExceptionHandler {
         if (messageKey.contains("session.invalid") || messageKey.contains("session.notfound")) {
             return HttpStatus.UNAUTHORIZED;
         }
+        if (messageKey.contains("bulk.job.notfound")) {
+            return HttpStatus.NOT_FOUND;
+        }
         if (messageKey.contains("signup.failed")) {
             return HttpStatus.INTERNAL_SERVER_ERROR;
         }

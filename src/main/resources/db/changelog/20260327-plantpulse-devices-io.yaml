@@ -1,0 +1,236 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260327-create-devices
+      author: plantpulse
+      comment: KAN-18 devices table under sites
+      changes:
+        - createTable:
+            tableName: devices
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: site_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: model
+                  type: varchar(128)
+              - column:
+                  name: serial
+                  type: varchar(128)
+              - column:
+                  name: parent_device_id
+                  type: bigint
+              - column:
+                  name: status
+                  type: varchar(32)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+        - addUniqueConstraint:
+            tableName: devices
+            columnNames: site_id, device_code
+            constraintName: uk_devices_site_device_code
+        - createIndex:
+            tableName: devices
+            indexName: idx_devices_account_id
+            columns:
+              - column:
+                  name: account_id
+        - createIndex:
+            tableName: devices
+            indexName: idx_devices_site_id
+            columns:
+              - column:
+                  name: site_id
+        - createIndex:
+            tableName: devices
+            indexName: idx_devices_account_device_code
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: device_code
+
+  - changeSet:
+      id: 20260327-create-device-type-io-templates
+      author: plantpulse
+      comment: Global IO catalog per device_type
+      changes:
+        - createTable:
+            tableName: device_type_io_templates
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: device_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_metric_parameter
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: internal_key
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ingest_column
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit
+                  type: varchar(64)
+              - column:
+                  name: data_type
+                  type: varchar(32)
+                  defaultValue: float
+              - column:
+                  name: sort_order
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: device_type_io_templates
+            columnNames: device_type, device_metric_parameter
+            constraintName: uk_device_type_io_templates_type_param
+        - createIndex:
+            tableName: device_type_io_templates
+            indexName: idx_device_type_io_templates_type
+            columns:
+              - column:
+                  name: device_type
+
+  - changeSet:
+      id: 20260327-create-device-io-mappings
+      author: plantpulse
+      comment: Per-device IO → internal_key → ingest_column
+      changes:
+        - createTable:
+            tableName: device_io_mappings
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: device_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: device_metric_parameter
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: internal_key
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ingest_column
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit
+                  type: varchar(64)
+              - column:
+                  name: data_type
+                  type: varchar(32)
+                  defaultValue: float
+              - column:
+                  name: sort_order
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: device_io_mappings
+            columnNames: device_id, device_metric_parameter
+            constraintName: uk_device_io_mappings_device_param
+        - addUniqueConstraint:
+            tableName: device_io_mappings
+            columnNames: device_id, internal_key
+            constraintName: uk_device_io_mappings_device_internal_key
+        - createIndex:
+            tableName: device_io_mappings
+            indexName: idx_device_io_mappings_device_id
+            columns:
+              - column:
+                  name: device_id
+
+  - changeSet:
+      id: 20260327-seed-horiba-io-templates
+      author: plantpulse
+      comment: Seed HORIBA_STP and HORIBA_WTP IO templates
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO device_type_io_templates (device_type, device_metric_parameter, internal_key, ingest_column, unit, data_type, sort_order)
+              SELECT v.device_type, v.device_metric_parameter, v.internal_key, v.ingest_column, v.unit, v.data_type, v.sort_order
+              FROM (
+                SELECT 'HORIBA_STP' AS device_type, 'COD' AS device_metric_parameter, 'cod' AS internal_key, 'cod' AS ingest_column, 'mg/L' AS unit, 'float' AS data_type, 1 AS sort_order UNION ALL
+                SELECT 'HORIBA_STP', 'BOD', 'bod', 'bod', 'mg/L', 'float', 2 UNION ALL
+                SELECT 'HORIBA_STP', 'TSS', 'tss', 'tss', 'mg/L', 'float', 3 UNION ALL
+                SELECT 'HORIBA_STP', 'pH', 'ph', 'ph', 'pH', 'float', 4 UNION ALL
+                SELECT 'HORIBA_STP', 'NH4-N', 'nh4_n', 'nh4_n', 'mg/L', 'float', 5 UNION ALL
+                SELECT 'HORIBA_WTP', 'Residual_Chlorine', 'residual_chlorine', 'residual_chlorine', 'mg/L', 'float', 1 UNION ALL
+                SELECT 'HORIBA_WTP', 'Turbidity', 'turbidity', 'turbidity', 'NTU', 'float', 2 UNION ALL
+                SELECT 'HORIBA_WTP', 'pH', 'ph', 'ph', 'pH', 'float', 3 UNION ALL
+                SELECT 'HORIBA_WTP', 'Conductivity', 'conductivity', 'conductivity', 'uS/cm', 'float', 4
+              ) v
+              WHERE NOT EXISTS (
+                SELECT 1 FROM device_type_io_templates t
+                WHERE t.device_type = v.device_type AND t.device_metric_parameter = v.device_metric_parameter
+              );

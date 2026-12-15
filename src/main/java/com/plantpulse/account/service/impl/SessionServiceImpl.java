@@ -1,7 +1,7 @@
 package com.plantpulse.account.service.impl;
 
 import com.plantpulse.account.dto.SessionResponse;
-import com.plantpulse.account.dto.SiteScopeDto;
+import com.plantpulse.account.dto.GroupScopeDto;
 import com.plantpulse.account.model.Account;
 import com.plantpulse.account.model.ClientType;
 import com.plantpulse.account.model.Membership;
@@ -10,10 +10,10 @@ import com.plantpulse.account.model.Role;
 import com.plantpulse.account.model.RoleEntity;
 import com.plantpulse.account.model.RolePrivilege;
 import com.plantpulse.account.model.Session;
-import com.plantpulse.account.model.SiteScopeMode;
+import com.plantpulse.account.model.GroupScopeMode;
 import com.plantpulse.account.model.User;
 import com.plantpulse.account.repository.MembershipRepository;
-import com.plantpulse.account.repository.MembershipSiteRepository;
+import com.plantpulse.account.repository.MembershipGroupRepository;
 import com.plantpulse.account.repository.SessionRepository;
 import com.plantpulse.account.service.SessionService;
 import com.plantpulse.account.util.LoggingUtils;
@@ -34,14 +34,14 @@ public class SessionServiceImpl implements SessionService {
     
     private final SessionRepository sessionRepository;
     private final MembershipRepository membershipRepository;
-    private final MembershipSiteRepository membershipSiteRepository;
+    private final MembershipGroupRepository membershipGroupRepository;
     
     public SessionServiceImpl(SessionRepository sessionRepository,
                               MembershipRepository membershipRepository,
-                              MembershipSiteRepository membershipSiteRepository) {
+                              MembershipGroupRepository membershipGroupRepository) {
         this.sessionRepository = sessionRepository;
         this.membershipRepository = membershipRepository;
-        this.membershipSiteRepository = membershipSiteRepository;
+        this.membershipGroupRepository = membershipGroupRepository;
     }
     
     @Override
@@ -212,7 +212,7 @@ public class SessionServiceImpl implements SessionService {
         
         RoleEntity role = session.getRole();
         List<String> privileges = extractPrivileges(role);
-        SiteScopeDto siteScope = buildSiteScope(session.getUser().getId(), session.getAccount().getId(), role);
+        GroupScopeDto groupScope = buildGroupScope(session.getUser().getId(), session.getAccount().getId(), role);
         
         return SessionResponse.builder()
                 .sessionId(session.getSessionId())
@@ -230,26 +230,28 @@ public class SessionServiceImpl implements SessionService {
                 .lastAccessedAt(session.getLastAccessedAt())
                 .isActive(session.getIsActive())
                 .privileges(privileges)
-                .siteScope(siteScope)
+                .groupScope(groupScope)
+                .bundleType(session.getAccount().getBundleType())
+                .bundleVersion(session.getAccount().getBundleVersion())
                 .build();
     }
 
-    private SiteScopeDto buildSiteScope(Long userId, Long accountId, RoleEntity role) {
+    private GroupScopeDto buildGroupScope(Long userId, Long accountId, RoleEntity role) {
         if (role != null && Role.ACCOUNT_ADMIN.getCode().equals(role.getCode())) {
-            return SiteScopeDto.builder().mode(SiteScopeMode.ALL_SITES.name()).build();
+            return GroupScopeDto.builder().mode(GroupScopeMode.ALL_GROUPS.name()).build();
         }
         Membership membership = membershipRepository.findByUserIdAndAccountId(userId, accountId).orElse(null);
         if (membership == null) {
-            return SiteScopeDto.builder().mode(SiteScopeMode.SELECTED.name()).build();
+            return GroupScopeDto.builder().mode(GroupScopeMode.SELECTED.name()).build();
         }
-        if (membership.getSiteScopeMode() == SiteScopeMode.ALL_SITES) {
-            return SiteScopeDto.builder().mode(SiteScopeMode.ALL_SITES.name()).build();
+        if (membership.getGroupScopeMode() == GroupScopeMode.ALL_GROUPS) {
+            return GroupScopeDto.builder().mode(GroupScopeMode.ALL_GROUPS.name()).build();
         }
-        var links = membershipSiteRepository.findByMembershipIdWithSite(membership.getId());
-        return SiteScopeDto.builder()
-                .mode(SiteScopeMode.SELECTED.name())
-                .siteIds(links.stream().map(ms -> ms.getSite().getId().toString()).collect(Collectors.toList()))
-                .siteCodes(links.stream().map(ms -> ms.getSite().getCode()).collect(Collectors.toList()))
+        var links = membershipGroupRepository.findByMembershipIdWithGroup(membership.getId());
+        return GroupScopeDto.builder()
+                .mode(GroupScopeMode.SELECTED.name())
+                .groupIds(links.stream().map(ms -> ms.getGroup().getId()).collect(Collectors.toList()))
+                .groupCodes(links.stream().map(ms -> ms.getGroup().getCode()).collect(Collectors.toList()))
                 .build();
     }
     

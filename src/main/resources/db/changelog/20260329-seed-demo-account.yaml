@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260329-fix-plantpulse-product-updated-at
+      author: plantpulse
+      comment: Normalize products.updated_at for JPA OffsetDateTimeStringConverter
+      changes:
+        - sql:
+            sql: |
+              UPDATE products SET updated_at = NULL
+              WHERE code = 'PLANTPULSE'
+                AND updated_at IS NOT NULL
+                AND updated_at !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T';
+
+  - changeSet:
+      id: 20260329-seed-demo-account
+      author: plantpulse
+      comment: Seed one demo account (acmeplant) with sites, devices, IO maps, integrations, IAM
+      # Seed SQL edited after apply (removed unused modules inserts); keep prior checksum valid
+      validCheckSum: 9:88f14b13eb979b4df45688440b64b250
+      changes:
+        - sqlFile:
+            path: ../seed/plantpulse-demo-account.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+            stripComments: false

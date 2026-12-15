@@ -16,6 +16,8 @@ envVariables_podman
 envVariables_prod
 envVariables_staging
 test-cookies.txt
+__pycache__/
+*.pyc
 *.pem
 *.key
 deploy/helm/plantpulse/secrets.local.yaml

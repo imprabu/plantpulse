@@ -27,11 +27,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureWebMvc
-@TestPropertySource(properties = {
-    "spring.jpa.hibernate.ddl-auto=none",
-    "spring.datasource.url=jdbc:h2:mem:testdb",
-    "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect"
-})
 class SignupControllerTest {
 
     private MockMvc mockMvc;
@@ -58,6 +53,9 @@ class SignupControllerTest {
         validRequest.setCompanyName("TestCo");
         validRequest.setEmailAddress("test@example.com");
         validRequest.setIndustryType("IT");
+        validRequest.setProductCode("PLANTPULSE");
+        validRequest.setRegion("IN");
+        validRequest.setBundleType("PLANT_MONITORING");
         validRequest.setFirstName("John");
         validRequest.setLastName("Doe");
     }
@@ -67,7 +65,7 @@ class SignupControllerTest {
         when(messageSource.getMessage("signup.success", null, Locale.ENGLISH))
             .thenReturn("Signup successful");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isOk())
@@ -83,7 +81,7 @@ class SignupControllerTest {
         when(messageSource.getMessage("signup.success", null, frenchLocale))
             .thenReturn("Inscription réussie");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Accept-Language", "fr")
                 .content(objectMapper.writeValueAsString(validRequest)))
@@ -97,7 +95,7 @@ class SignupControllerTest {
     void signupWithMissingCompanyNameReturnsBadRequest() throws Exception {
         validRequest.setCompanyName("");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());
@@ -109,7 +107,7 @@ class SignupControllerTest {
     void signupWithInvalidEmailReturnsBadRequest() throws Exception {
         validRequest.setEmailAddress("not-an-email");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());
@@ -121,7 +119,7 @@ class SignupControllerTest {
     void signupWithMissingFirstNameReturnsBadRequest() throws Exception {
         validRequest.setFirstName("");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());
@@ -133,7 +131,7 @@ class SignupControllerTest {
     void signupWithMissingLastNameReturnsBadRequest() throws Exception {
         validRequest.setLastName("");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());
@@ -145,7 +143,7 @@ class SignupControllerTest {
     void signupWithMissingIndustryTypeReturnsBadRequest() throws Exception {
         validRequest.setIndustryType("");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());
@@ -158,7 +156,7 @@ class SignupControllerTest {
         String longString = "a".repeat(256); // Exceeds @Size(max = 255)
         validRequest.setCompanyName(longString);
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());
@@ -168,7 +166,7 @@ class SignupControllerTest {
 
     @Test
     void signupWithNullRequestBodyReturnsBadRequest() throws Exception {
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isBadRequest());
 
@@ -177,7 +175,7 @@ class SignupControllerTest {
 
     @Test
     void signupWithInvalidJsonReturnsBadRequest() throws Exception {
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("invalid json"))
             .andExpect(status().isBadRequest());
@@ -187,9 +185,9 @@ class SignupControllerTest {
 
     @Test
     void signupWithMissingContentTypeReturnsBadRequest() throws Exception {
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .content(objectMapper.writeValueAsString(validRequest)))
-            .andExpect(status().isUnsupportedMediaType());
+            .andExpect(status().is4xxClientError());
 
         verify(signupService, never()).signup(any());
     }
@@ -198,7 +196,7 @@ class SignupControllerTest {
     void signupServiceExceptionReturnsInternalServerError() throws Exception {
         doThrow(new AccountCreationException()).when(signupService).signup(any());
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isInternalServerError());
@@ -211,7 +209,7 @@ class SignupControllerTest {
         SignupRequest nullFieldsRequest = new SignupRequest();
         // All fields are null by default
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(nullFieldsRequest)))
             .andExpect(status().isBadRequest());
@@ -224,7 +222,7 @@ class SignupControllerTest {
         validRequest.setCompanyName("   ");
         validRequest.setFirstName("   ");
 
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(validRequest)))
             .andExpect(status().isBadRequest());

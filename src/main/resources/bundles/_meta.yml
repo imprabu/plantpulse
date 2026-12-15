@@ -1,0 +1,154 @@
+metaVersion: 1
+keys:
+  code:        { type: string, required: true, explicit: true, pattern: "^[A-Z][A-Z0-9_]{2,63}$" }
+  version:     { type: int, required: true, explicit: true, min: 1 }
+  extends:     { type: string, required: true, explicit: true }
+  name:        { type: string, required: true, explicit: true }
+  description: { type: string, required: true, explicit: true }
+  icon:        { type: string, required: true }
+  enabled:     { type: bool, required: true, explicit: true }
+  terminology:
+    type: map
+    keyedBy: locale
+    required: true
+    requiredLocales: [en]
+    terms:
+      group:          { type: term, required: true, explicit: true }
+      device:         { type: term, required: true, explicit: true }
+      metric:         { type: term, required: true }
+      groupKind:      { type: term, required: true }
+      deviceType:     { type: term, required: true }
+      member:         { type: term, required: true }
+      integration:    { type: term, required: true }
+      report:         { type: term, required: true }
+      dashboardTitle: { type: string, required: true }
+      appTagline:     { type: string, required: true }
+      emptyGroups:    { type: string, required: true, placeholders: [groups.lower] }
+      emptyDevices:   { type: string, required: true, placeholders: [devices.lower] }
+  groupKinds:
+    type: list
+    itemKey: code
+    required: true
+    minItems: 1
+    items:
+      code:        { type: string, required: true }
+      label:       { type: string, required: true }
+      icon:        { type: string, required: true }
+      active:      { type: bool, required: true }
+      parentKinds: { type: list, of: ref, refTo: groupKinds.code, required: false, reserved: true }
+  metrics:
+    type: list
+    itemKey: key
+    required: true
+    explicit: true
+    minItems: 1
+    items:
+      key:       { type: string, required: true, pattern: "^[a-z][a-z0-9_]*$" }
+      label:     { type: string, required: true }
+      unit:      { type: string, required: true, allowEmpty: true }
+      dataType:  { type: enum, values: [number], required: true }
+      decimals:  { type: int, required: true, min: 0 }
+      aggregate: { type: enum, values: [avg, min, max], required: true }
+      rollup:    { type: bool, required: true }
+      chart:     { type: enum, values: [line, step, none], required: true }
+      limits:    { type: map, required: false }
+      active:    { type: bool, required: true }
+  deviceTypes:
+    type: list
+    itemKey: code
+    required: true
+    explicit: true
+    minItems: 1
+    items:
+      code:    { type: string, required: true }
+      label:   { type: string, required: true }
+      decoder: { type: ref, refTo: "capability:decoder", required: true }
+      active:  { type: bool, required: true }
+      io:
+        type: list
+        itemKey: parameter
+        required: true
+        items:
+          parameter:    { type: string, required: true }
+          metric:       { type: ref, refTo: metrics.key, required: true }
+          ingestColumn: { type: string, required: true }
+  customFields:
+    group:  { type: list, itemKey: key, required: true, shape: customField }
+    device: { type: list, itemKey: key, required: true, shape: customField }
+  dashboard:
+    widgets:
+      type: list
+      itemKey: id
+      required: true
+      explicit: true
+      minItems: 1
+      items:
+        id:      { type: string, required: true }
+        type:    { type: ref, refTo: "capability:widget", required: true }
+        title:   { type: string, required: true }
+        size:    { type: enum, values: [sm, md, lg, full], required: true }
+        metrics: { type: list, of: ref, refTo: metrics.key, required: false }
+  measurements:
+    defaultMetrics: { type: list, of: ref, refTo: metrics.key, required: true, explicit: true, minItems: 1 }
+    defaultRange:   { type: string, required: true }
+  reports:
+    type: list
+    itemKey: id
+    required: true
+    items:
+      id:          { type: string, required: true }
+      type:        { type: ref, refTo: "capability:report", required: true }
+      name:        { type: string, required: true }
+      description: { type: string, required: true }
+      metrics:     { type: list, of: ref, refTo: metrics.key, required: true, minItems: 1 }
+      aggregation: { type: list, of: enum, values: [min, avg, max, count], required: true, minItems: 1 }
+      period:      { type: string, required: true }
+      active:      { type: bool, required: true }
+  integrations:
+    connectors: { type: list, of: ref, refTo: "capability:connector", required: true }
+  roles:
+    type: map
+    keyedBy: [ACCOUNT_ADMIN, ADMIN, USER]
+    required: true
+    items:
+      label:       { type: string, required: true }
+      description: { type: string, required: true, placeholders: [group, groups.lower] }
+  features:
+    measurements: { type: bool, required: true }
+    reports:      { type: bool, required: true }
+    integrations: { type: bool, required: true }
+    archive:      { type: bool, required: true }
+    bulk:         { type: bool, required: true }
+  signup:
+    questions:
+      type: list
+      itemKey: key
+      required: true
+      items:
+        key:      { type: string, required: true }
+        label:    { type: string, required: true }
+        dataType: { type: ref, refTo: "capability:dataType", required: true }
+        required: { type: bool, required: true }
+        options:  { type: list, of: string, required: false }
+  seed:
+    sample:
+      type: map
+      required: false
+      items:
+        groups:          { type: int, required: true, min: 1 }
+        devicesPerGroup: { type: int, required: true, min: 0 }
+        groupKind:       { type: ref, refTo: groupKinds.code, required: true }
+        deviceType:      { type: ref, refTo: deviceTypes.code, required: true }
+  alerts:
+    defaults: { type: map, required: false, reserved: true }
+shapes:
+  customField:
+    key:       { type: string, required: true }
+    label:     { type: string, required: true }
+    dataType:  { type: ref, refTo: "capability:dataType", required: true }
+    required:  { type: bool, required: true }
+    sortOrder: { type: int, required: true }
+    active:    { type: bool, required: true }
+    options:   { type: list, of: string, required: false }
+baseOnly:
+  itemDefaults: { description: "Allowed only in _base.yml." }

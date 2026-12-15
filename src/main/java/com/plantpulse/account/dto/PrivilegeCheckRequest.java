@@ -21,9 +21,9 @@ public class PrivilegeCheckRequest {
     @NotNull(message = "privilegeCode is required")
     private String privilegeCode;
 
-    /** Optional site UUID for site-scoped checks */
-    private String siteId;
+    /** Optional group id for group-scoped checks */
+    private String groupId;
 
-    /** Optional stable site code (MQTT path segment) */
-    private String siteCode;
+    /** Optional stable group code (MQTT path segment) */
+    private String groupCode;
 }

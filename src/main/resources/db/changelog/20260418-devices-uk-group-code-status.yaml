@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260418-devices-uk-group-code-status
+      author: plantpulse
+      comment: Allow same device_code across lifecycle statuses within a group (recreate after archive)
+      changes:
+        - dropUniqueConstraint:
+            tableName: devices
+            constraintName: uk_devices_group_device_code
+        - addUniqueConstraint:
+            tableName: devices
+            columnNames: group_id, device_code, status
+            constraintName: uk_devices_group_code_status

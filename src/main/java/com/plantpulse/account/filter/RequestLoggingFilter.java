@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import com.plantpulse.account.util.LoggingUtils;
 
+import org.slf4j.MDC;
+
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -46,8 +48,9 @@ public class RequestLoggingFilter implements Filter {
             requestId = UUID.randomUUID().toString();
         }
 
-        // Set request ID in response headers
+        // Set request ID in response headers and request attribute for downstream interceptors
         httpResponse.setHeader("X-Request-ID", requestId);
+        httpRequest.setAttribute("requestId", requestId);
 
         // Add request ID to MDC (domain and accountId will be set by TenantFilter)
         LoggingUtils.addRequestContext(requestId);
@@ -65,13 +68,43 @@ public class RequestLoggingFilter implements Filter {
 
             chain.doFilter(request, response);
 
-            // Log successful response (MDC values set by TenantFilter will be used)
+            // Restore tenant/request context in case an inner interceptor cleared tracing keys only
+            LoggingUtils.addRequestContext(requestId);
+            Object accountId = httpRequest.getAttribute("accountId");
+            Object domain = httpRequest.getAttribute("domain");
+            if (accountId != null) {
+                MDC.put("accountId", accountId.toString());
+            }
+            if (domain != null) {
+                MDC.put("domain", domain.toString());
+            }
+
+            // Log completion. Put statusCode in MDC so JsonLayout / log trace filters can
+            // find 4xx/5xx (RequestTracingInterceptor may already have set it).
             long duration = System.currentTimeMillis() - startTime;
-            if (httpResponse.getStatus() >= 400) {
+            int status = httpResponse.getStatus();
+            MDC.put("statusCode", String.valueOf(status));
+            MDC.put("duration", String.valueOf(duration));
+            MDC.put("method", httpRequest.getMethod());
+            MDC.put("uri", httpRequest.getRequestURI());
+            if (status >= 500) {
+                LoggingUtils.error(logger,
+                    "HTTP_REQUEST 5xx method={} uri={} statusCode={} duration={}ms",
+                    httpRequest.getMethod(), httpRequest.getRequestURI(), status, duration);
                 LoggingUtils.logBusinessOperation(logger, "HTTP_REQUEST", "ERROR",
                     "method", httpRequest.getMethod(),
                     "uri", httpRequest.getRequestURI(),
-                    "status", httpResponse.getStatus(),
+                    "status", status,
+                    "statusCode", status,
+                    "duration", duration + "ms",
+                    "userAgent", httpRequest.getHeader("User-Agent"),
+                    "remoteAddr", httpRequest.getRemoteAddr());
+            } else if (status >= 400) {
+                LoggingUtils.logBusinessOperation(logger, "HTTP_REQUEST", "ERROR",
+                    "method", httpRequest.getMethod(),
+                    "uri", httpRequest.getRequestURI(),
+                    "status", status,
+                    "statusCode", status,
                     "duration", duration + "ms",
                     "userAgent", httpRequest.getHeader("User-Agent"),
                     "remoteAddr", httpRequest.getRemoteAddr());
@@ -79,28 +112,44 @@ public class RequestLoggingFilter implements Filter {
                 LoggingUtils.logBusinessOperation(logger, "HTTP_REQUEST", "SUCCESS",
                     "method", httpRequest.getMethod(),
                     "uri", httpRequest.getRequestURI(),
-                    "status", httpResponse.getStatus(),
+                    "status", status,
+                    "statusCode", status,
                     "duration", duration + "ms");
             }
 
         } catch (Exception e) {
             // Log request failure (MDC values set by TenantFilter will be used)
             long duration = System.currentTimeMillis() - startTime;
-            LoggingUtils.error(logger, "Request failed: {} {} - {}", 
+            LoggingUtils.addRequestContext(requestId);
+            Object accountId = httpRequest.getAttribute("accountId");
+            Object domain = httpRequest.getAttribute("domain");
+            if (accountId != null) {
+                MDC.put("accountId", accountId.toString());
+            }
+            if (domain != null) {
+                MDC.put("domain", domain.toString());
+            }
+            // Unhandled throw before Spring maps to 500 — still emit statusCode for trace filters
+            MDC.put("statusCode", "500");
+            MDC.put("duration", String.valueOf(duration));
+            MDC.put("method", httpRequest.getMethod());
+            MDC.put("uri", httpRequest.getRequestURI());
+            LoggingUtils.error(logger, "Request failed: {} {} - {}",
                 httpRequest.getMethod(), httpRequest.getRequestURI(), e.getMessage(), e);
-            
+
             LoggingUtils.logBusinessOperation(logger, "HTTP_REQUEST", "ERROR",
                 "method", httpRequest.getMethod(),
                 "uri", httpRequest.getRequestURI(),
-                "status", "EXCEPTION",
+                "status", 500,
+                "statusCode", 500,
                 "duration", duration + "ms",
                 "error", e.getClass().getSimpleName(),
                 "errorMessage", e.getMessage());
-            
+
             throw e;
         } finally {
-            // Clean up MDC (only clear business context, keep requestId/accountId/domain for potential async logging)
-            LoggingUtils.clearBusinessContext();
+            // Own the request lifecycle: clear all MDC after completion log
+            MDC.clear();
         }
     }
 

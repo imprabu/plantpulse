@@ -20,12 +20,12 @@ export function TypeBadge({ type }: { type: DeviceType }) {
 
 export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 pb-1">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }
@@ -44,8 +44,8 @@ export const td = "px-3 py-2.5 text-sm";
 
 export function Panel({ title, right, children, className }: { title?: string; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-md border border-border bg-card", className)}>
-      {title && <div className="flex items-center justify-between border-b border-border px-4 py-2.5"><h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>{right}</div>}
+    <section className={cn("bento-tile", className)}>
+      {title && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"><h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>{right}</div>}
       {children}
     </section>
   );

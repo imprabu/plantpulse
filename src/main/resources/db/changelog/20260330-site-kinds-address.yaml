@@ -1,0 +1,65 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260330-industry-site-kinds
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: industry_site_kinds
+            columns:
+              - column: { name: id, type: BIGSERIAL, constraints: { primaryKey: true } }
+              - column: { name: industry_type, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: code, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: label, type: VARCHAR(128), constraints: { nullable: false } }
+              - column: { name: sort_order, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: industry_site_kinds
+            columnNames: industry_type, code
+            constraintName: uq_industry_site_kinds_code
+
+  - changeSet:
+      id: 20260330-account-site-kinds
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: account_site_kinds
+            columns:
+              - column: { name: id, type: BIGSERIAL, constraints: { primaryKey: true } }
+              - column: { name: account_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: code, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: label, type: VARCHAR(128), constraints: { nullable: false } }
+              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMPTZ, constraints: { nullable: false } }
+              - column: { name: updated_at, type: TIMESTAMPTZ }
+        - addUniqueConstraint:
+            tableName: account_site_kinds
+            columnNames: account_id, code
+            constraintName: uq_account_site_kinds_code
+
+  - changeSet:
+      id: 20260330-sites-kind-address-description
+      author: plantpulse
+      changes:
+        - addColumn:
+            tableName: sites
+            columns:
+              - column: { name: kind, type: VARCHAR(64) }
+              - column: { name: address, type: VARCHAR(512) }
+              - column: { name: description, type: TEXT }
+
+  - changeSet:
+      id: 20260330-seed-industry-site-kinds
+      author: plantpulse
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO industry_site_kinds (industry_type, code, label, sort_order, active) VALUES
+                ('WaterUtilities', 'PLANT', 'Plant', 1, true),
+                ('WaterUtilities', 'STP', 'STP', 2, true),
+                ('WaterUtilities', 'WTP', 'WTP', 3, true),
+                ('WaterUtilities', 'LAB', 'Lab', 4, true),
+                ('WaterUtilities', 'OTHER', 'Other', 99, true),
+                ('Software', 'DATACENTER', 'Datacenter', 1, true),
+                ('Software', 'OFFICE', 'Office', 2, true),
+                ('Software', 'OTHER', 'Other', 99, true)
+              ON CONFLICT DO NOTHING;

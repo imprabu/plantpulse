@@ -230,13 +230,11 @@ public class AccountEventEntityListener implements ApplicationContextAware {
             Object oldValue = oldState.get(key);
             Object newValue = newState.get(key);
             
-            // Check if value changed (handling null cases)
-            if (oldValue == null && newValue != null) {
-                changeSet.put(key, Map.of("old", null, "new", newValue));
-            } else if (oldValue != null && newValue == null) {
-                changeSet.put(key, Map.of("old", oldValue, "new", null));
-            } else if (oldValue != null && !oldValue.equals(newValue)) {
-                changeSet.put(key, Map.of("old", oldValue, "new", newValue));
+            if (!java.util.Objects.equals(oldValue, newValue)) {
+                Map<String, Object> change = new HashMap<>();
+                change.put("old", oldValue);
+                change.put("new", newValue);
+                changeSet.put(key, change);
             }
         }
         

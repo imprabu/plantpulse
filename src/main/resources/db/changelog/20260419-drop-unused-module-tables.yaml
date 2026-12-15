@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260419-drop-unused-module-tables
+      author: plantpulse
+      comment: Drop unused Delight module tables (no JPA entities; PlantPulse does not use modules/field_definitions/module_data/unique_field_values)
+      changes:
+        - sql:
+            sql: DROP TABLE IF EXISTS unique_field_values
+        - sql:
+            sql: DROP TABLE IF EXISTS module_data
+        - sql:
+            sql: DROP TABLE IF EXISTS field_definitions
+        - sql:
+            sql: DROP TABLE IF EXISTS modules

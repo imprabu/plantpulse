@@ -33,6 +33,9 @@ public class RoleResponse {
 
     @Schema(description = "Hierarchy level (1 = highest)", example = "1")
     private Integer hierarchyLevel;
+
+    @Schema(description = "Privilege codes assigned to this role (populated on detail)")
+    private java.util.List<String> privileges;
 }
 
 

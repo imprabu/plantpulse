@@ -60,6 +60,12 @@ public class SessionResponse {
     @Schema(description = "List of privilege codes accessible by the session user", example = "[\"user.create\", \"user.read\", \"account.update\"]")
     private java.util.List<String> privileges;
 
-    @Schema(description = "Site access scope for this session")
-    private SiteScopeDto siteScope;
+    @Schema(description = "Group access scope for this session")
+    private GroupScopeDto groupScope;
+
+    @Schema(description = "Vertical bundle type for this account", example = "PLANT_MONITORING")
+    private String bundleType;
+
+    @Schema(description = "Bundle definition version pinned on the account", example = "1")
+    private Integer bundleVersion;
 }

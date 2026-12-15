@@ -26,10 +26,12 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 8080
+              containerPort: {{ .Values.api.serverPort | default "3000" | int }}
           env:
             - name: PLANTPULSE_ROLE
               value: {{ .Values.api.role | quote }}
+            - name: SERVER_PORT
+              value: {{ .Values.api.serverPort | default "3000" | quote }}
             - name: JOBRUNR_BACKGROUND_JOB_SERVER_ENABLED
               value: "false"
             - name: JOBRUNR_DASHBOARD_ENABLED

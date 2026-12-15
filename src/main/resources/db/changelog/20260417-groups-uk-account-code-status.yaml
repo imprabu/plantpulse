@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260417-groups-uk-account-code-status
+      author: plantpulse
+      comment: Allow same group code across lifecycle statuses (e.g. recreate after archive)
+      changes:
+        - dropUniqueConstraint:
+            tableName: groups
+            constraintName: uk_groups_account_code
+        - addUniqueConstraint:
+            tableName: groups
+            columnNames: account_id, code, status
+            constraintName: uk_groups_account_code_status

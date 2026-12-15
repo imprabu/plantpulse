@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260401-role-manage-privilege
+      author: plantpulse
+      comment: Settings IAM — role.manage privilege for custom role CRUD
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO privileges (code, name, description, category, is_system_privilege)
+              SELECT 'role.manage', 'Manage Roles', 'Create and manage custom roles and privilege assignments', 'role_management', false
+              WHERE NOT EXISTS (SELECT 1 FROM privileges p WHERE p.code = 'role.manage');
+
+              INSERT INTO privileges (code, name, description, category, is_system_privilege)
+              SELECT 'role.read', 'Read Roles', 'View roles and privilege catalog', 'role_management', false
+              WHERE NOT EXISTS (SELECT 1 FROM privileges p WHERE p.code = 'role.read');
+
+  - changeSet:
+      id: 20260401-assign-role-manage-existing
+      author: plantpulse
+      comment: Backfill role.manage / role.read onto ACCOUNT_ADMIN; role.read onto ADMIN
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO role_privileges (role_id, privilege_id)
+              SELECT r.id, p.id
+              FROM roles r
+              CROSS JOIN privileges p
+              WHERE p.code IN ('role.manage', 'role.read', 'account.settings')
+                AND r.code = 'ACCOUNT_ADMIN'
+                AND NOT EXISTS (
+                  SELECT 1 FROM role_privileges rp
+                  WHERE rp.role_id = r.id AND rp.privilege_id = p.id
+                );
+
+              INSERT INTO role_privileges (role_id, privilege_id)
+              SELECT r.id, p.id
+              FROM roles r
+              CROSS JOIN privileges p
+              WHERE p.code = 'role.read'
+                AND r.code = 'ADMIN'
+                AND NOT EXISTS (
+                  SELECT 1 FROM role_privileges rp
+                  WHERE rp.role_id = r.id AND rp.privilege_id = p.id
+                );

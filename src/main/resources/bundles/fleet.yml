@@ -1,0 +1,47 @@
+code: FLEET
+version: 1
+extends: _base
+name: Fleet monitoring
+description: Vehicles and depots with numeric tracker metrics
+icon: truck
+enabled: true
+terminology:
+  en:
+    group: { singular: Customer, plural: Customers }
+    device: { singular: Vehicle, plural: Vehicles }
+    dashboardTitle: Fleet overview
+    appTagline: Fleet and vehicle monitoring
+    emptyGroups: "No {groups.lower} yet"
+    emptyDevices: "No {devices.lower} yet"
+groupKinds:
+  - { code: CUSTOMER, label: Customer }
+  - { code: DEPOT, label: Depot }
+  - { code: REGION, label: Region }
+metrics:
+  - { key: speed, label: Speed, unit: km/h, aggregate: avg, rollup: true }
+  - { key: odometer, label: Odometer, unit: km, aggregate: max, rollup: true }
+  - { key: ignition, label: Ignition, unit: "", aggregate: max, rollup: true, chart: step }
+  - { key: lat, label: Latitude, unit: "", aggregate: avg, rollup: false, chart: none }
+  - { key: lon, label: Longitude, unit: "", aggregate: avg, rollup: false, chart: none }
+deviceTypes:
+  - code: VEHICLE_TRACKER
+    label: Vehicle tracker
+    io:
+      - { parameter: speed, metric: speed, ingestColumn: speed }
+      - { parameter: odometer, metric: odometer, ingestColumn: odometer }
+      - { parameter: ignition, metric: ignition, ingestColumn: ignition }
+      - { parameter: lat, metric: lat, ingestColumn: lat }
+      - { parameter: lon, metric: lon, ingestColumn: lon }
+dashboard:
+  widgets:
+    - { id: latest, type: latestValues, title: Latest readings, size: full, metrics: [speed, odometer, ignition] }
+    - { id: inventory, type: deviceInventory, title: Vehicle inventory, size: full }
+measurements:
+  defaultMetrics: [speed, odometer]
+integrations:
+  connectors: [CUSTOM_REST]
+signup:
+  questions:
+    - { key: fleetSize, label: Fleet size, dataType: NUMBER, required: false }
+seed:
+  sample: { groups: 1, devicesPerGroup: 1, groupKind: CUSTOMER, deviceType: VEHICLE_TRACKER }

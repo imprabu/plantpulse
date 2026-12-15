@@ -39,4 +39,7 @@ public class MemberResponse {
     private OffsetDateTime invitedAt;
     @Schema(description = "User ID of the person who invited this member", example = "123")
     private Long invitedBy;
+
+    @Schema(description = "Group access scope for this membership")
+    private GroupScopeDto groupScope;
 }

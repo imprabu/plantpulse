@@ -117,6 +117,7 @@ class CacheIntegrationTest {
     void testCacheService_WithRealDatabaseFallback() {
         // Given - Create a test account first
         Account testAccount = new Account();
+        testAccount.setRegion("IN");
         testAccount.setDomain("test.example.com");
         testAccount.setCompanyName("Test Company");
         Account savedAccount = accountRepository.save(testAccount);

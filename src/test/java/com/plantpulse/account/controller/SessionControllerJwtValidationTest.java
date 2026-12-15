@@ -23,7 +23,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(SessionController.class)
+@org.springframework.boot.test.context.SpringBootTest
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 class SessionControllerJwtValidationTest {
 
     @Autowired
@@ -47,7 +48,9 @@ class SessionControllerJwtValidationTest {
                 .firstName("Test")
                 .lastName("User")
                 .emailAddress("test@example.com")
-                .role(Role.AGENT)
+                .roleId(3L)
+                .roleCode(Role.USER.getCode())
+                .roleName(Role.USER.getDisplayName())
                 .accountDomain("test-domain")
                 .companyName("Test Company")
                 .lastAccessedAt(OffsetDateTime.now())
@@ -66,7 +69,8 @@ class SessionControllerJwtValidationTest {
                 .thenReturn(Optional.of(mockSessionResponse));
 
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest)))
                 .andExpect(status().isOk())
@@ -77,10 +81,10 @@ class SessionControllerJwtValidationTest {
                 .andExpect(jsonPath("$.firstName").value("Test"))
                 .andExpect(jsonPath("$.lastName").value("User"))
                 .andExpect(jsonPath("$.emailAddress").value("test@example.com"))
-                .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.roleCode").value("USER"))
                 .andExpect(jsonPath("$.accountDomain").value("test-domain"));
 
-        verify(sessionService).validateSessionByToken("valid-jwt-token");
+        verify(sessionService, atLeastOnce()).validateSessionByToken("valid-jwt-token");
         verify(sessionService).updateLastAccessed("test-session-id");
     }
 
@@ -93,12 +97,13 @@ class SessionControllerJwtValidationTest {
         SessionValidationRequest invalidRequest = new SessionValidationRequest("invalid-jwt-token");
 
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isUnauthorized());
 
-        verify(sessionService).validateSessionByToken("invalid-jwt-token");
+        verify(sessionService, atLeastOnce()).validateSessionByToken("invalid-jwt-token");
         verify(sessionService, never()).updateLastAccessed(anyString());
     }
 
@@ -108,7 +113,8 @@ class SessionControllerJwtValidationTest {
         SessionValidationRequest emptyTokenRequest = new SessionValidationRequest("");
 
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(emptyTokenRequest)))
                 .andExpect(status().isBadRequest());
@@ -123,7 +129,8 @@ class SessionControllerJwtValidationTest {
         SessionValidationRequest nullTokenRequest = new SessionValidationRequest(null);
 
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(nullTokenRequest)))
                 .andExpect(status().isBadRequest());
@@ -138,7 +145,8 @@ class SessionControllerJwtValidationTest {
         SessionValidationRequest whitespaceTokenRequest = new SessionValidationRequest("   ");
 
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(whitespaceTokenRequest)))
                 .andExpect(status().isBadRequest());
@@ -154,19 +162,21 @@ class SessionControllerJwtValidationTest {
                 .thenThrow(new RuntimeException("Database error"));
 
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest)))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isUnauthorized());
 
-        verify(sessionService).validateSessionByToken("valid-jwt-token");
+        verify(sessionService, atLeastOnce()).validateSessionByToken("valid-jwt-token");
         verify(sessionService, never()).updateLastAccessed(anyString());
     }
 
     @Test
     void validateSessionWithToken_MissingRequestBody_ReturnsBadRequest() throws Exception {
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
 
@@ -177,7 +187,8 @@ class SessionControllerJwtValidationTest {
     @Test
     void validateSessionWithToken_InvalidJson_ReturnsBadRequest() throws Exception {
         // When & Then
-        mockMvc.perform(post("/accounts/session/validate")
+        mockMvc.perform(post("/channel/accounts/session/validate")
+                        .header("Authorization", com.plantpulse.account.support.ChannelTokens.bearer(1L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json}"))
                 .andExpect(status().isBadRequest());

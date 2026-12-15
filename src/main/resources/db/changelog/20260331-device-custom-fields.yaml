@@ -1,0 +1,39 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20260331-device-custom-field-defs
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: device_custom_field_defs
+            columns:
+              - column: { name: id, type: BIGSERIAL, constraints: { primaryKey: true } }
+              - column: { name: account_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: key, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: label, type: VARCHAR(128), constraints: { nullable: false } }
+              - column: { name: data_type, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: sort_order, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: required, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: active, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMPTZ, constraints: { nullable: false } }
+              - column: { name: updated_at, type: TIMESTAMPTZ }
+        - addUniqueConstraint:
+            tableName: device_custom_field_defs
+            columnNames: account_id, key
+            constraintName: uq_device_custom_field_defs_key
+
+  - changeSet:
+      id: 20260331-device-custom-field-values
+      author: plantpulse
+      changes:
+        - createTable:
+            tableName: device_custom_field_values
+            columns:
+              - column: { name: id, type: BIGSERIAL, constraints: { primaryKey: true } }
+              - column: { name: device_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: field_def_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: text_value, type: VARCHAR(512) }
+              - column: { name: number_value, type: NUMERIC }
+        - addUniqueConstraint:
+            tableName: device_custom_field_values
+            columnNames: device_id, field_def_id
+            constraintName: uq_device_custom_field_values

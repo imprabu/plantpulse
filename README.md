@@ -2,61 +2,72 @@
 
 Identity and authorization service for multi-device monitoring (fork of former `delight-account-service`).
 
-**Phase A:** Java backend only — IAM, sites, roles, Channel APIs. **No UI** until mock ready.
+**Phase A:** Java backend — IAM, groups, devices/IO, bundles, integrations, Channel APIs.  
+**Console:** Vite app in [`frontend/`](frontend/README.md) against live PlantPulse APIs. Design: [docs/PLANTPULSE.md](docs/PLANTPULSE.md).
 
-## Run with Podman (recommended)
+## Local run (recommended)
+
+**One-shot setup** (creates env file, Postgres DB, Redis, hosts entry, starts API+worker, signs up a local account):
 
 ```bash
-chmod +x podman-deploy.sh
-./podman-deploy.sh
+# macOS / Linux — start Postgres first (e.g. brew services start postgresql@15)
+make setup
+
+# Windows — run from Administrator prompt for hosts file
+make.bat setup
 ```
 
-Or manually:
+Default login after setup: `owner@localplant.test` / `P@ssw0rd123`  
+Host: `http://localplant.localhost:3000` (also added to `/etc/hosts` or Windows hosts).
+
+| Target | Purpose |
+|--------|---------|
+| `make setup` / `make.bat setup` | Full local bootstrap |
+| `make start` / `stop` | API `:3000` + worker `:8081` |
+| `make signup` | Idempotent signup + activate + hosts |
+| `make frontend` | Vite console on `:5173` |
+
+Overrides: `ACCOUNT_DOMAIN=myco ACCOUNT_EMAIL=me@myco.test make setup`
+
+**Postgres is host-local** (Homebrew / system install) — not a Compose service.  
+Redis runs in Podman/Docker. Fresh clones get `envVariables_docker_local` from `envVariables_docker_local.example`.
+
+Manual steps (same as `make setup` internals):
 
 ```bash
-mkdir -p logs
-podman compose up -d --build
-podman compose logs -f plantpulse
-```
-
-- App: http://localhost:8080  
-- Health: http://localhost:8080/actuator/health  
-- Swagger: http://localhost:8080/swagger-ui.html  
-- Postgres: `localhost:5432` / db `plantpulse_accounts` / user+pass `plantpulse`  
-- Redis: `localhost:6379`  
-- Kafka: **disabled** (`KAFKA_ENABLED=false`)
-
-Stop:
-
-```bash
-podman compose down
-```
-
-### Host-only app (infra in Podman) — split API + JobRunr worker
-
-JobRunr runs as a **separate JVM** from the API (same jar, different Gradle task).
-
-```bash
-podman-compose up -d postgres redis
-
-# Terminal 1 — API (enqueues jobs; JobRunr background server OFF)
+brew services start postgresql@15   # or your installed major version
+./scripts/setup-local-postgres.sh
+podman-compose up -d redis          # or: docker compose up -d redis
 ./gradlew bootRun -Penv=dl
-
-# Terminal 2 — JobRunr worker (processes queue; dashboard :8000)
 ./gradlew bootRunWorker -Penv=dl
 ```
 
-Or both at once:
+Or both app processes:
 
 ```bash
-chmod +x scripts/boot-run-split.sh
 ./scripts/boot-run-split.sh
 ```
 
 | Process | Task | Port | JobRunr BGS |
 |---------|------|------|-------------|
-| API | `bootRun` | 8080 | off |
+| API | `bootRun` | 3000 | off |
 | Worker | `bootRunWorker` | 8081 (+ dashboard 8000) | on |
+
+- App: http://localhost:3000  
+- Health: http://localhost:3000/actuator/health  
+- Swagger: http://localhost:3000/swagger-ui.html  
+- Postgres (host): `127.0.0.1:5432` / db `plantpulse_accounts` / user+pass `plantpulse`  
+- Redis: `localhost:6379` (Compose)  
+- Kafka: **disabled** (`KAFKA_ENABLED=false`)
+
+### Optional: run API/worker containers
+
+Compose no longer includes Postgres. Containers reach host DB via `host.containers.internal:5432`.
+
+```bash
+./podman-deploy.sh
+# or: podman compose up -d --build
+```
 
 ## Postman
 
@@ -65,18 +76,14 @@ Import in order:
 1. [postman/PlantPulse-Local.postman_environment.json](postman/PlantPulse-Local.postman_environment.json)  
 2. [postman/PlantPulse-PhaseA.postman_collection.json](postman/PlantPulse-PhaseA.postman_collection.json)  
 
-Run folder **01 → 10** top to bottom. Use Host `{{accountDomain}}.localhost:8080` after signup (collection sets `accountDomain`).
+- **Demo seed:** run **00 Demo seed** (signin owner@acmeplant.test / P@ssw0rd123), then **07+** / **11–14** as needed.  
+- **Greenfield:** run **01 → 14** top to bottom. Host is `{{accountDomain}}.localhost:3000`.
 
 Channel JWT: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1` → paste into env `channelJwt`.
 
 ## Docs
 
-| Doc | Description |
-|-----|-------------|
-| [docs/CHAT-CONTEXT-EXPORT.md](docs/CHAT-CONTEXT-EXPORT.md) | Locked decisions |
-| [docs/HLD-PLANTPULSE.md](docs/HLD-PLANTPULSE.md) | High-level design |
-| [docs/LLD-PLANTPULSE.md](docs/LLD-PLANTPULSE.md) | Low-level design |
-| [docs/EXTENSIBILITY.md](docs/EXTENSIBILITY.md) | Multi-device extension model |
+Canonical design and API overview: [docs/PLANTPULSE.md](docs/PLANTPULSE.md).
 
 ## CI/CD (images → GHCR)
 

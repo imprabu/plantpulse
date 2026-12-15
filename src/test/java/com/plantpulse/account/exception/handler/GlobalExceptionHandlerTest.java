@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import org.mockito.Mock;
@@ -57,7 +58,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.signin.invalid");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.signin.invalid"), any(), eq(Locale.ENGLISH)))
             .thenReturn("Invalid credentials");
 
@@ -71,7 +72,7 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getError()).isEqualTo("Bad Request");
         assertThat(response.getBody().getMessage()).isEqualTo("Invalid credentials");
         assertThat(response.getBody().getCode()).isEqualTo("error.signin.invalid");
-        assertThat(response.getBody().getPath()).isEqualTo("/account/signin");
+        assertThat(response.getBody().getPath()).isEqualTo("/accounts/signin");
         assertThat(response.getBody().getTimestamp()).isNotNull();
     }
 
@@ -80,7 +81,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.rate.limit.exceeded");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.rate.limit.exceeded"), any(), eq(Locale.ENGLISH)))
             .thenReturn("Rate limit exceeded");
 
@@ -99,7 +100,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.session.invalid");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/info");
+        when(request.getRequestURI()).thenReturn("/accounts/info");
         when(messageSource.getMessage(eq("error.session.invalid"), any(), eq(Locale.ENGLISH)))
             .thenReturn("Invalid session");
 
@@ -117,7 +118,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.signup.failed");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signup");
+        when(request.getRequestURI()).thenReturn("/accounts/signup");
         when(messageSource.getMessage(eq("error.signup.failed"), any(), eq(Locale.ENGLISH)))
             .thenReturn("Signup failed");
 
@@ -136,7 +137,7 @@ class GlobalExceptionHandlerTest {
         String[] args = {"user@example.com", "invalid"};
         ApiException ex = new ApiException("error.signin.invalid", (Object[]) args);
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.signin.invalid"), eq(args), eq(Locale.ENGLISH)))
             .thenReturn("Invalid credentials for user@example.com");
 
@@ -153,7 +154,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.signin.invalid", (Object[]) null);
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.signin.invalid"), any(), eq(Locale.ENGLISH)))
             .thenReturn("Invalid credentials");
 
@@ -171,6 +172,8 @@ class GlobalExceptionHandlerTest {
     void handleValidation_WithMethodArgumentNotValidException_ReturnsBadRequest() {
         // Given
         MethodArgumentNotValidException ex = mock(MethodArgumentNotValidException.class);
+        org.springframework.validation.BindingResult bindingResult = mock(org.springframework.validation.BindingResult.class);
+        when(ex.getBindingResult()).thenReturn(bindingResult);
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
         when(messageSource.getMessage(eq("error.validation"), isNull(), eq(Locale.ENGLISH)))
             .thenReturn("Validation failed");
@@ -205,6 +208,7 @@ class GlobalExceptionHandlerTest {
     void handleTypeMismatch_ReturnsBadRequest() {
         // Given
         MethodArgumentTypeMismatchException ex = mock(MethodArgumentTypeMismatchException.class);
+        when(ex.getName()).thenReturn("id");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
         when(messageSource.getMessage(eq("error.validation"), isNull(), eq(Locale.ENGLISH)))
             .thenReturn("Invalid parameter type");
@@ -260,8 +264,8 @@ class GlobalExceptionHandlerTest {
         // Given
         RuntimeException ex = new RuntimeException("Unexpected error");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signin");
-        when(messageSource.getMessage(eq("error.signup.failed"), any(), eq(Locale.ENGLISH)))
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
+        when(messageSource.getMessage(eq("error.internal"), isNull(), anyString(), eq(Locale.ENGLISH)))
             .thenReturn("An unexpected error occurred");
 
         // When
@@ -274,7 +278,7 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getError()).isEqualTo("Internal Server Error");
         assertThat(response.getBody().getMessage()).isEqualTo("An unexpected error occurred");
         assertThat(response.getBody().getCode()).isEqualTo("error.internal");
-        assertThat(response.getBody().getPath()).isEqualTo("/account/signin");
+        assertThat(response.getBody().getPath()).isEqualTo("/accounts/signin");
         assertThat(response.getBody().getTimestamp()).isNotNull();
     }
 
@@ -283,8 +287,8 @@ class GlobalExceptionHandlerTest {
         // Given
         NullPointerException ex = new NullPointerException("Null pointer");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signup");
-        when(messageSource.getMessage(eq("error.signup.failed"), any(), eq(Locale.ENGLISH)))
+        when(request.getRequestURI()).thenReturn("/accounts/signup");
+        when(messageSource.getMessage(eq("error.internal"), isNull(), anyString(), eq(Locale.ENGLISH)))
             .thenReturn("An unexpected error occurred");
 
         // When
@@ -303,7 +307,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.signin.invalid");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.signin.invalid"), any(), eq(Locale.ENGLISH)))
             .thenReturn("Invalid credentials");
 
@@ -318,7 +322,7 @@ class GlobalExceptionHandlerTest {
         assertThat(body.getError()).isEqualTo("Bad Request");
         assertThat(body.getMessage()).isEqualTo("Invalid credentials");
         assertThat(body.getCode()).isEqualTo("error.signin.invalid");
-        assertThat(body.getPath()).isEqualTo("/account/signin");
+        assertThat(body.getPath()).isEqualTo("/accounts/signin");
     }
 
     @Test
@@ -327,7 +331,7 @@ class GlobalExceptionHandlerTest {
         RuntimeException ex = new RuntimeException("Test error");
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
         when(request.getRequestURI()).thenReturn("/test");
-        when(messageSource.getMessage(eq("error.signup.failed"), any(), eq(Locale.ENGLISH)))
+        when(messageSource.getMessage(eq("error.internal"), isNull(), anyString(), eq(Locale.ENGLISH)))
             .thenReturn("An unexpected error occurred");
 
         // When
@@ -351,7 +355,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.signin.invalid");
         when(request.getLocale()).thenReturn(new Locale("es"));
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.signin.invalid"), any(), eq(new Locale("es"))))
             .thenReturn("Credenciales inválidas");
 
@@ -367,7 +371,7 @@ class GlobalExceptionHandlerTest {
         // Given
         ApiException ex = new ApiException("error.signin.invalid");
         when(request.getLocale()).thenReturn(new Locale("fr"));
-        when(request.getRequestURI()).thenReturn("/account/signin");
+        when(request.getRequestURI()).thenReturn("/accounts/signin");
         when(messageSource.getMessage(eq("error.signin.invalid"), any(), eq(new Locale("fr"))))
             .thenReturn("Identifiants invalides");
 

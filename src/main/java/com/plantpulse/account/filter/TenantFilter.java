@@ -32,7 +32,13 @@ public class TenantFilter implements Filter {
     // Paths that should be excluded from tenant resolution
     private static final Set<String> EXCLUDED_PATHS = Set.of(
         "/accounts/signup",
+        // Token carries accountId; activation must work from apex/email links without a tenant Host
+        "/accounts/activate",
+        "/accounts/activate/validate-token",
+        "/accounts/signin/discover", // Base-host multi-account discover (no tenant Host)
+        "/accounts/bundles", // Public bundle catalog for signup picker
         "/signup", // Handle normalized paths
+        "/activate",
         "/swagger-ui.html",
         "/actuator/health",
         "/index.html", // Frontend index.html
@@ -47,8 +53,9 @@ public class TenantFilter implements Filter {
         "/swagger-ui/",
         "/v3/api-docs",
         "/actuator/",
-        "/assets/" // Frontend static assets
-        // Note: /channel/ paths are NOT excluded - they need special handling
+        "/assets/", // Frontend static assets
+        "/accounts/bundles/" // Public bundle catalog detail
+        // Note: /channel/** skips Host resolution in doFilter; ChannelAuthFilter sets account from JWT
     );
 
     public TenantFilter(AccountRepository accountRepository,
@@ -74,60 +81,35 @@ public class TenantFilter implements Filter {
                 return;
             }
             
+            // Channel S2S: account comes from Channel JWT / payload via ChannelAuthFilter.
+            // Never require Host subdomain here (callers often use localhost / 127.0.0.1).
+            if (requestPath.startsWith("/channel/")) {
+                logger.debug("Skipping TenantFilter account resolution for channel path {} - ChannelAuthFilter owns account context",
+                    requestPath);
+                chain.doFilter(request, response);
+                return;
+            }
+
             Long accountId = null;
             String accountDomain = null;
-            boolean skipAccountResolution = false;
-            
-            // Special handling for channel requests
-            if (requestPath.startsWith("/channel/")) {
-                String subdomain = domainHelper.extractSubdomain(httpRequest);
-                
-                // Check if domain matches the configured domain name (no subdomain)
-                boolean isBaseDomain = domainHelper.isBaseDomain(httpRequest);
-                
-                // For "sso" subdomain or base domain (no subdomain), account context will be set by ChannelAuthFilter from JWT payload
-                // Skip account resolution here and let ChannelAuthFilter handle it
-                if ("sso".equals(subdomain) || (subdomain == null && isBaseDomain)) {
-                    logger.debug("Skipping account resolution for {} - ChannelAuthFilter will set it from JWT payload", 
-                                subdomain != null ? "sso subdomain" : domainHelper.getDomainName());
-                    skipAccountResolution = true;
-                } else {
-                    // For other subdomains, look up account by subdomain
-                    accountId = resolveAccountContextForChannel(httpRequest);
-                    if (accountId != null) {
-                        // Get account domain for logging
-                        Optional<Account> accountOpt = accountRepository.findById(accountId);
-                        if (accountOpt.isPresent()) {
-                            accountDomain = accountOpt.get().getDomain();
-                        }
-                    }
-                }
-            } else {
-                // Regular tenant resolution from subdomain
-                accountId = resolveAccountContextFromSubdomain(httpRequest);
-                if (accountId != null) {
-                    Optional<Account> accountOpt = accountRepository.findById(accountId);
-                    if (accountOpt.isPresent()) {
-                        accountDomain = accountOpt.get().getDomain();
-                    }
+
+            // Regular tenant resolution from subdomain
+            accountId = resolveAccountContextFromSubdomain(httpRequest);
+            if (accountId != null) {
+                Optional<Account> accountOpt = accountRepository.findById(accountId);
+                if (accountOpt.isPresent()) {
+                    accountDomain = accountOpt.get().getDomain();
                 }
             }
             
             // Only throw error if account resolution was attempted but failed AND it's an API path
             // For frontend routes, allow the request to proceed even if account resolution fails
-            if (!skipAccountResolution && accountId == null && isApiPath(requestPath)) {
+            if (accountId == null && isApiPath(requestPath)) {
                 logger.warn("Account context could not be resolved for request: {}", requestPath);
                 throw new ApiException("error.account.notfound");
-            } else if (!skipAccountResolution && accountId == null && !isApiPath(requestPath)) {
+            } else if (accountId == null && !isApiPath(requestPath)) {
                 // For frontend routes, log a warning but allow the request to proceed
                 logger.debug("Account context could not be resolved for frontend route: {} (allowing request to proceed)", requestPath);
-            }
-            
-            // Set account context only if we have it (skip for sso subdomain channel requests)
-            if (skipAccountResolution) {
-                // ChannelAuthFilter will set the account context
-                chain.doFilter(request, response);
-                return;
             }
             
             // Set account context in TenantContext (ThreadLocal) - only if accountId is resolved
@@ -213,31 +195,6 @@ public class TenantFilter implements Filter {
                path.startsWith("/swagger-ui") ||
                path.startsWith("/v3/api-docs") ||
                path.startsWith("/actuator");
-    }
-    
-    /**
-     * Resolve account context for channel requests (non-sso subdomains).
-     * Extract subdomain from subdomain.{domainName} and look up in account table.
-     */
-    private Long resolveAccountContextForChannel(HttpServletRequest request) {
-        String subdomain = domainHelper.extractSubdomain(request);
-        
-        if (subdomain == null || subdomain.isEmpty()) {
-            logger.debug("Could not extract subdomain from request");
-            return null;
-        }
-        
-        // Look up account by subdomain (which should match the account domain)
-        logger.debug("Looking up account by subdomain: {}", subdomain);
-        Optional<Account> accountOpt = accountRepository.findByDomainAndStatus(subdomain, AccountStatus.ACTIVE);
-        if (accountOpt.isPresent()) {
-            Long accountId = accountOpt.get().getId();
-            logger.debug("Found account by subdomain {}: accountId={}", subdomain, accountId);
-            return accountId;
-        } else {
-            logger.warn("Account not found for subdomain: {}", subdomain);
-            return null;
-        }
     }
     
     /**

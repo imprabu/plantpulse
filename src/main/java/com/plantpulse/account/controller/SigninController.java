@@ -1,6 +1,7 @@
 package com.plantpulse.account.controller;
 
 import com.plantpulse.account.annotation.RateLimit;
+import com.plantpulse.account.dto.DiscoverSigninResponse;
 import com.plantpulse.account.dto.SigninRequest;
 import com.plantpulse.account.dto.SigninResponse;
 import com.plantpulse.account.model.ClientType;
@@ -54,11 +55,24 @@ public class SigninController {
         this.domainHelper = domainHelper;
     }
 
+    @PostMapping(value = "/signin/discover", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE, produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @RateLimit(keyPrefix = "signin-discover")
+    @Operation(
+        summary = "Discover accounts for base-host sign-in",
+        description = "Validates email+password across ACTIVE memberships. Returns continuationToken and account list. No session cookie. Use only on base Host (localhost / plantpulse.app)."
+    )
+    public ResponseEntity<DiscoverSigninResponse> discover(@Valid @RequestBody SigninRequest request) {
+        LoggingUtils.logMethodEntry(logger, "signinDiscover", "emailAddress", request.getEmailAddress());
+        DiscoverSigninResponse response = signinService.discover(request);
+        LoggingUtils.logMethodExit(logger, "signinDiscover", response.getAccounts() != null ? response.getAccounts().size() : 0);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping(value = "/signin", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE, produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     @RateLimit(keyPrefix = "signin")
     @Operation(
         summary = "User signin",
-        description = "Validates credentials and membership, returns JWT for the current account domain",
+        description = "Validates credentials (or continuationToken from discover) and membership on the current account Host; returns JWT + session cookie",
         requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,
             content = @io.swagger.v3.oas.annotations.media.Content(

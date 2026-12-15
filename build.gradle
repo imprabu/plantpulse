@@ -76,6 +76,12 @@ tasks.named('bootBuildImage') {
 }
 tasks.named('test') {
         useJUnitPlatform()
+        systemProperty 'spring.profiles.active', 'test'
+        environment 'TEST_DB_URL', System.getenv('TEST_DB_URL') ?: 'jdbc:postgresql://127.0.0.1:5432/plantpulse_accounts_test'
+        testLogging {
+                events 'failed'
+                exceptionFormat 'short'
+        }
 }
 
 import org.apache.tools.ant.filters.ReplaceTokens
@@ -216,8 +222,8 @@ def killPortAction = { int port ->
     }
 }
 
-tasks.register('killPort8080') {
-    doLast { killPortAction(8080) }
+tasks.register('killPort3000') {
+    doLast { killPortAction(3000) }
 }
 
 tasks.register('killPort8081') {
@@ -351,7 +357,7 @@ def bootRunSystemProps = System.properties.findAll { key, value ->
 tasks.named('bootRun') {
     group = 'application'
     description = 'Run PlantPulse API (JobRunr background server OFF — enqueue only)'
-    dependsOn killPort8080
+    dependsOn killPort3000
 
     if (project.ext.hasFrontend) {
         dependsOn npmBuild
@@ -360,13 +366,13 @@ tasks.named('bootRun') {
     environment envProps + [
         JOBRUNR_BACKGROUND_JOB_SERVER_ENABLED: 'false',
         JOBRUNR_DASHBOARD_ENABLED: 'false',
-        SERVER_PORT: '8080',
+        SERVER_PORT: '3000',
         PLANTPULSE_ROLE: 'api'
     ]
     systemProperties = bootRunSystemProps
 
     doFirst {
-        logger.lifecycle("Starting PlantPulse API on :8080 (JobRunr BGS disabled)")
+        logger.lifecycle("Starting PlantPulse API on :3000 (JobRunr BGS disabled)")
         if (project.ext.hasFrontend) {
             def buildDir = file('frontend/build')
             if (!buildDir.exists() || !buildDir.isDirectory()) {

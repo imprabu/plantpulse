@@ -20,7 +20,7 @@ public class SecurityConfig {
                                                  TenantFilter tenantFilter) throws Exception {
         http.csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/accounts/signup", "/accounts/activate", "/accounts/activate/validate-token", "/accounts/signin", "/signup", "/activate", "/signin").permitAll()
+                .requestMatchers("/accounts/signup", "/accounts/activate", "/accounts/activate/validate-token", "/accounts/signin", "/accounts/signin/discover", "/accounts/bundles", "/accounts/bundles/**", "/signup", "/activate", "/signin").permitAll()
                 .requestMatchers("/accounts/session", "/accounts/validate-session", "/accounts/signout", "/accounts/invalidate-all-sessions", "/accounts/logout", "/accounts/logout-all").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()

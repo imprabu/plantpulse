@@ -39,7 +39,7 @@ public class EmailNotificationServiceImpl implements NotificationService {
             @Value("${sendgrid.from.name:PlantPulse Support}") String fromName,
             @Value("${sendgrid.template.activation:d-744a0fb88ddf469da452ddcffa4876fa}") String activationTemplateId,
             @Value("${sendgrid.template.signup:d-744a0fb88ddf469da452ddcffa4876fa}") String signupTemplateId,
-            @Value("${sendgrid.activation.url.base:http://localhost:8080}") String activationUrlBase,
+            @Value("${sendgrid.activation.url.base:http://localhost:3000}") String activationUrlBase,
             @Value("${app.domain.name:localhost}") String appDomainName) {
         
         if (apiKey == null || apiKey.trim().isEmpty()) {
@@ -168,7 +168,7 @@ public class EmailNotificationServiceImpl implements NotificationService {
         // Build activation URL in subdomain.domain format
         // Format: {protocol}://{subdomain}.{domain}/activate?token={token}
         // Examples:
-        // - Local: http://tecompany.localhost:8080/activate?token=...
+        // - Local: http://tecompany.localhost:3000/activate?token=...
         // - Production: https://tecompany.plantpulse.app/activate?token=...
         String activationUrl;
         
@@ -178,26 +178,23 @@ public class EmailNotificationServiceImpl implements NotificationService {
         
         // Extract port if present in base URL (for local development)
         String port = "";
-        if (activationUrlBase.contains(":8080") || activationUrlBase.contains(":80") || activationUrlBase.contains(":443")) {
-            // Extract port from base URL
-            String baseHost = activationUrlBase.replace("http://", "").replace("https://", "").split("/")[0];
-            if (baseHost.contains(":")) {
-                port = ":" + baseHost.substring(baseHost.indexOf(":") + 1);
-            }
+        String baseHost = activationUrlBase.replace("http://", "").replace("https://", "").split("/")[0];
+        if (baseHost.contains(":")) {
+            port = ":" + baseHost.substring(baseHost.indexOf(":") + 1);
         }
         
         // Construct URL as subdomain.domain format
         if ("localhost".equals(appDomainName)) {
-            // Local development: http://{subdomain}.localhost:8080
+            // Local development: http://{subdomain}.localhost:3000
             activationUrl = String.format("%s%s.%s%s/activate?token=%s", 
-                protocol, domain, appDomainName, port.isEmpty() ? ":8080" : port, activationToken);
+                protocol, domain, appDomainName, port.isEmpty() ? ":3000" : port, activationToken);
         } else {
             // Production: https://{subdomain}.{domain}
             activationUrl = String.format("%s%s.%s/activate?token=%s", 
                 protocol, domain, appDomainName, activationToken);
         }
         
-        logger.debug("Generated activation URL: {}", activationUrl);
+        logger.info("Generated activation URL (before send): {}", activationUrl);
         
         // Prepare template data for signup email with activation link
         Map<String, Object> templateData = Map.of(

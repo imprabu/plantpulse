@@ -5,6 +5,7 @@ import com.plantpulse.account.exception.ApiException;
 import com.plantpulse.account.model.Account;
 import com.plantpulse.account.model.Membership;
 import com.plantpulse.account.model.MembershipStatus;
+import com.plantpulse.account.model.Role;
 import com.plantpulse.account.model.RoleEntity;
 import com.plantpulse.account.model.User;
 import com.plantpulse.account.model.UserCredential;
@@ -151,8 +152,7 @@ public class ActivationServiceImpl implements ActivationService {
             Membership membership = membershipRepository
                 .findByUserIdAndAccountIdWithRole(user.getId(), accountId)
                 .orElseGet(() -> {
-                    // Find OWNER role for this account - user who created account is by default OWNER
-                    RoleEntity ownerRole = roleRepository.findByAccountIdAndCode(accountId, "OWNER")
+                    RoleEntity ownerRole = roleRepository.findByAccountIdAndCode(accountId, Role.ACCOUNT_ADMIN.getCode())
                         .orElseGet(() -> {
                             // If roles not initialized, initialize them now
                             return roleService.initializeDefaultRolesForAccount(accountId);

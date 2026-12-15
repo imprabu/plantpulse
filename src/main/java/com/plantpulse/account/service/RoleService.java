@@ -1,29 +1,28 @@
 package com.plantpulse.account.service;
 
+import com.plantpulse.account.dto.CreateCustomRoleRequest;
+import com.plantpulse.account.dto.PrivilegeResponse;
+import com.plantpulse.account.dto.ReplaceRolePrivilegesRequest;
 import com.plantpulse.account.dto.RoleResponse;
+import com.plantpulse.account.dto.UpdateCustomRoleRequest;
 import com.plantpulse.account.model.RoleEntity;
+
 import java.util.List;
 
-/**
- * Service for managing roles and privileges.
- */
 public interface RoleService {
-    /**
-     * Initialize default roles for an account during signup.
-     * Creates OWNER, ADMIN, and AGENT roles with their default privileges.
-     * 
-     * @param accountId The account ID to create roles for
-     * @return The OWNER role entity (for assigning to the account creator)
-     */
     RoleEntity initializeDefaultRolesForAccount(Long accountId);
-    
-    /**
-     * List all active roles for an account (system + custom).
-     * 
-     * @param accountId The account ID
-     * @return List of role responses
-     */
+
     List<RoleResponse> listRoles(Long accountId);
+
+    RoleResponse getRole(Long accountId, Long roleId);
+
+    List<PrivilegeResponse> listPrivileges();
+
+    RoleResponse createCustomRole(Long accountId, CreateCustomRoleRequest request);
+
+    RoleResponse updateCustomRole(Long accountId, Long roleId, UpdateCustomRoleRequest request);
+
+    RoleResponse replacePrivileges(Long accountId, Long roleId, ReplaceRolePrivilegesRequest request);
+
+    void deactivateCustomRole(Long accountId, Long roleId);
 }
-
-

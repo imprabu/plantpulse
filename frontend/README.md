@@ -16,10 +16,24 @@ Prefer working locally? You need Node.js and npm — [install with nvm](https://
 
 ```sh
 git clone <this-repository-url>
-cd <repository-name>
+cd frontend
 npm i
 npm run dev
 ```
+
+Vite runs on **`:5173`** and proxies `/accounts` → PlantPulse **`:3000`** (HTTP local; HTTPS later via env). Start PlantPulse `bootRun` first.
+
+**Local tenancy (subdomain only):** apex `http://localhost:5173` (discover / choose account); tenant console `http://{accountDomain}.localhost:5173` — no `?account=` query. The `X-PlantPulse-Account-Domain` header is a dev-proxy fallback for curl/scripts only; the browser never sends it.
+
+### Playwright E2E
+
+```sh
+npx playwright install chromium
+# API on :3000 + npm run dev (or let Playwright start Vite)
+npm run test:e2e
+```
+
+Seed defaults: `owner@acmeplant.test` / `P@ssw0rd123`, domain `acmeplant`.
 
 ## Built with
 

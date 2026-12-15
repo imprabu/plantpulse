@@ -41,7 +41,8 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: uuid
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -126,7 +127,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: site_id
-                  type: uuid
+                  type: bigint
                   constraints:
                     nullable: false
         - addUniqueConstraint:

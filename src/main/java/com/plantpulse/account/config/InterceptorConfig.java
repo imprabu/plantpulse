@@ -40,7 +40,9 @@ public class InterceptorConfig implements WebMvcConfigurer {
         // Add domain account interceptor for all paths except channel endpoints and frontend routes (runs last)
         registry.addInterceptor(domainAccountInterceptor)
             .addPathPatterns("/**")
-            .excludePathPatterns("/accounts/signup", "/accounts/activate", "/accounts/activate/validate-token", "/accounts/signin", 
+            .excludePathPatterns("/accounts/signup", "/accounts/activate", "/accounts/activate/validate-token",
+                              "/accounts/signin", "/accounts/signin/discover",
+                              "/accounts/bundles", "/accounts/bundles/**",
                               "/signup", "/activate", "/signin", "/channel/**",
                               "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**",
                               "/actuator/health",

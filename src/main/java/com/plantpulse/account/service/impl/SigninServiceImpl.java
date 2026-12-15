@@ -1,10 +1,13 @@
 package com.plantpulse.account.service.impl;
 
 import com.plantpulse.account.cache.CacheKeyManager;
+import com.plantpulse.account.dto.DiscoverAccountItem;
+import com.plantpulse.account.dto.DiscoverSigninResponse;
 import com.plantpulse.account.dto.SigninRequest;
 import com.plantpulse.account.dto.SigninResponse;
 import com.plantpulse.account.exception.ApiException;
 import com.plantpulse.account.model.Account;
+import com.plantpulse.account.model.AccountStatus;
 import com.plantpulse.account.model.ClientType;
 import com.plantpulse.account.model.Membership;
 import com.plantpulse.account.model.MembershipStatus;
@@ -33,7 +36,10 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -102,99 +108,197 @@ public class SigninServiceImpl implements SigninService {
 
     @Override
     public SigninResponse signinWithSession(Long accountId, String domain, SigninRequest request, String userAgent, String ipAddress, ClientType clientType) {
+        if (request.getContinuationToken() != null && !request.getContinuationToken().isBlank()) {
+            return signinWithContinuation(accountId, domain, request, userAgent, ipAddress, clientType);
+        }
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new ApiException("error.signin.invalid");
+        }
         LoggingUtils.info(logger, "Signin with session attempt emailAddress={} clientType={}", request.getEmailAddress(), clientType);
+        User user = loadActiveUser(accountId, request.getEmailAddress());
+        verifyPassword(user, request.getPassword());
+        return completeSession(accountId, user, userAgent, ipAddress, clientType);
+    }
 
-        // Cache user lookup by account and email (reuse same caching logic)
-        String userCacheKey = cacheKeyManager != null
-            ? cacheKeyManager.getUserAccountKey(accountId, request.getEmailAddress())
-            : String.format("user:account:%d:email:%s", accountId, request.getEmailAddress());
-        Optional<User> userOpt = cacheService.get(userCacheKey, () -> {
-            return userRepository.findByAccountIdAndEmailAddress(accountId, request.getEmailAddress());
-        }, userCacheTtl, User.class);
-        
-        User user = userOpt.orElseThrow(() -> {
-            LoggingUtils.warn(logger, "User not found emailAddress={}", request.getEmailAddress());
-            return new ApiException("error.user.notfound");
-        });
+    @Override
+    public DiscoverSigninResponse discover(SigninRequest request) {
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new ApiException("error.signin.invalid");
+        }
+        String email = request.getEmailAddress();
+        List<User> users = userRepository.findByEmailAddressIgnoreCase(email);
+        List<DiscoverAccountItem> matches = new ArrayList<>();
+        List<Long> allowedAccountIds = new ArrayList<>();
 
-        // Check if user is active
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            LoggingUtils.warn(logger, "User is not active emailAddress={} status={}", request.getEmailAddress(), user.getStatus());
-            throw new ApiException("error.user.inactive");
+        for (User user : users) {
+            if (user.getStatus() != UserStatus.ACTIVE || user.getAccount() == null) {
+                continue;
+            }
+            Account account = user.getAccount();
+            if (account.getStatus() != AccountStatus.ACTIVE) {
+                continue;
+            }
+            Optional<Membership> membershipOpt = membershipRepository
+                .findByUserIdAndAccountIdWithRole(user.getId(), account.getId());
+            if (membershipOpt.isEmpty() || membershipOpt.get().getStatus() != MembershipStatus.ACTIVE) {
+                continue;
+            }
+            try {
+                verifyPassword(user, request.getPassword());
+            } catch (ApiException ex) {
+                continue;
+            }
+            Membership membership = membershipOpt.get();
+            String roleCode = membership.getRole() != null ? membership.getRole().getCode() : "USER";
+            matches.add(DiscoverAccountItem.builder()
+                .accountId(account.getId())
+                .companyName(account.getCompanyName())
+                .accountDomain(account.getDomain())
+                .roleCode(roleCode)
+                .build());
+            allowedAccountIds.add(account.getId());
         }
 
-        // Cache user credential lookup (reuse same caching logic)
+        if (matches.isEmpty()) {
+            // Generic failure — no email enumeration
+            throw new ApiException("error.signin.invalid");
+        }
+
+        String token = io.jsonwebtoken.Jwts.builder()
+            .subject(email)
+            .claim("typ", "signin_continuation")
+            .claim("email", email)
+            .claim("accountIds", allowedAccountIds)
+            .issuedAt(new Date())
+            .expiration(new Date(System.currentTimeMillis() + 5 * 60 * 1000L))
+            .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)))
+            .compact();
+
+        return DiscoverSigninResponse.builder()
+            .emailAddress(email)
+            .continuationToken(token)
+            .accounts(matches)
+            .build();
+    }
+
+    @Override
+    public SigninResponse signinWithContinuation(Long accountId, String domain, SigninRequest request,
+                                                 String userAgent, String ipAddress, ClientType clientType) {
+        String token = request.getContinuationToken();
+        if (token == null || token.isBlank()) {
+            throw new ApiException("error.signin.invalid");
+        }
+        io.jsonwebtoken.Claims claims;
+        try {
+            claims = io.jsonwebtoken.Jwts.parser()
+                .verifyWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)))
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        } catch (Exception e) {
+            throw new ApiException("error.signin.invalid");
+        }
+        if (!"signin_continuation".equals(claims.get("typ", String.class))) {
+            throw new ApiException("error.signin.invalid");
+        }
+        String email = claims.get("email", String.class);
+        if (email == null || !email.equalsIgnoreCase(request.getEmailAddress())) {
+            throw new ApiException("error.signin.invalid");
+        }
+        @SuppressWarnings("unchecked")
+        List<Object> rawIds = claims.get("accountIds", List.class);
+        if (rawIds == null || rawIds.stream().map(id -> Long.valueOf(String.valueOf(id))).noneMatch(accountId::equals)) {
+            throw new ApiException("error.signin.invalid");
+        }
+        User user = loadActiveUser(accountId, email);
+        return completeSession(accountId, user, userAgent, ipAddress, clientType);
+    }
+
+    private User loadActiveUser(Long accountId, String email) {
+        String userCacheKey = cacheKeyManager != null
+            ? cacheKeyManager.getUserAccountKey(accountId, email)
+            : String.format("user:account:%d:email:%s", accountId, email);
+        Optional<User> userOpt = cacheService.get(userCacheKey, () -> {
+            return userRepository.findByAccountIdAndEmailAddress(accountId, email);
+        }, userCacheTtl, User.class);
+
+        User user = userOpt.orElseThrow(() -> {
+            LoggingUtils.warn(logger, "User not found emailAddress={}", email);
+            return new ApiException("error.user.notfound");
+        });
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            LoggingUtils.warn(logger, "User is not active emailAddress={} status={}", email, user.getStatus());
+            throw new ApiException("error.user.inactive");
+        }
+        return user;
+    }
+
+    private void verifyPassword(User user, String password) {
         String credentialCacheKey = cacheKeyManager != null
             ? cacheKeyManager.getUserCredentialKey(user.getId())
             : String.format("user:credential:%d", user.getId());
         Optional<UserCredential> credentialOpt = cacheService.get(credentialCacheKey, () -> {
             return credentialRepository.findByUser(user);
         }, userCacheTtl, UserCredential.class);
-        
+
         UserCredential credential = credentialOpt.orElseThrow(() -> {
             LoggingUtils.warn(logger, "Credential missing for userId={}", user.getId());
             return new ApiException("error.signin.invalid");
         });
 
-        String encrypted = encrypt(request.getPassword());
+        String encrypted = encrypt(password);
         if (!encrypted.equals(credential.getPasswordHash())) {
             LoggingUtils.warn(logger, "Invalid password for userId={}", user.getId());
             throw new ApiException("error.signin.invalid");
         }
+    }
 
-        // Allow signin even if membership not found; only reject if present and inactive
+    private SigninResponse completeSession(Long accountId, User user, String userAgent, String ipAddress, ClientType clientType) {
         Optional<Membership> membershipOpt = membershipRepository
             .findByUserIdAndAccountIdWithRole(user.getId(), accountId);
-        if (membershipOpt.isPresent() && membershipOpt.get().getStatus() != MembershipStatus.ACTIVE) {
+        if (membershipOpt.isEmpty()) {
+            LoggingUtils.warn(logger, "No membership for userId={} accountId={}", user.getId(), accountId);
+            throw new ApiException("error.signin.invalid");
+        }
+        if (membershipOpt.get().getStatus() != MembershipStatus.ACTIVE) {
             LoggingUtils.warn(logger, "Inactive membership for userId={} accountId={} status={}", user.getId(), accountId, membershipOpt.get().getStatus());
             throw new ApiException("error.signin.invalid");
         }
 
         LoggingUtils.info(logger, "Signin successful userId={} accountId={}", user.getId(), accountId);
-
-        // Invalidate any existing active sessions for this user, account, and client type
         sessionService.invalidateSessionsByUserAccountAndClientType(user.getId(), accountId, clientType);
 
-        // Get account with eagerly loaded Organization and Product for session creation
         Account account = accountRepository.findByIdWithRelations(accountId)
             .orElseThrow(() -> new ApiException("error.account.notfound"));
-        
-        Membership membership = membershipOpt.orElse(null);
 
-        // Get default USER role for this account if membership doesn't have a role
-        RoleEntity defaultRole = roleRepository.findByAccountIdAndCodeAndRoleType(accountId, "USER", RoleType.SYSTEM)
-            .orElseGet(() -> {
-                // If roles not initialized, initialize them now and return AGENT
-                roleService.initializeDefaultRolesForAccount(accountId);
-                return roleRepository.findByAccountIdAndCodeAndRoleType(accountId, "USER", RoleType.SYSTEM)
-                    .orElseThrow(() -> new ApiException("error.role.notfound"));
-            });
-        
-        // Validate membership role - if it exists but is invalid (e.g., references non-existent role), use default
-        RoleEntity role = defaultRole;
-        if (membership != null && membership.getRole() != null) {
+        Membership membership = membershipOpt.get();
+
+        RoleEntity role = null;
+        if (membership.getRole() != null) {
             try {
-                // Verify the role exists and belongs to this account
                 RoleEntity membershipRole = membership.getRole();
                 if (membershipRole.getId() != null) {
                     Optional<RoleEntity> validRole = roleRepository.findById(membershipRole.getId());
-                    if (validRole.isPresent() && validRole.get().getAccount() != null 
+                    if (validRole.isPresent() && validRole.get().getAccount() != null
                         && validRole.get().getAccount().getId().equals(accountId)) {
                         role = validRole.get();
-                    } else {
-                        LoggingUtils.warn(logger, "Membership has invalid role_id={} for accountId={}, using default USER role", 
-                            membershipRole.getId(), accountId);
                     }
                 }
             } catch (Exception e) {
                 LoggingUtils.warn(logger, "Error validating membership role, using default USER role: {}", e.getMessage());
             }
         }
+        if (role == null) {
+            role = roleRepository.findByAccountIdAndCodeAndRoleType(accountId, "USER", RoleType.SYSTEM)
+                .orElseGet(() -> {
+                    roleService.initializeDefaultRolesForAccount(accountId);
+                    return roleRepository.findByAccountIdAndCodeAndRoleType(accountId, "USER", RoleType.SYSTEM)
+                        .orElseThrow(() -> new ApiException("error.role.notfound"));
+                });
+        }
 
-        // Create new session with client type for proper TTL calculation
         Session session = sessionService.createSession(user, account, role, "", userAgent, ipAddress, clientType);
 
-        // Resolve organization and product for JWT, include sessionId claim
         Long orgId = account.getOrganization() != null ? account.getOrganization().getId() : null;
         String productCode = account.getProduct() != null ? account.getProduct().getCode() : null;
         String roleName = role.getCode();
@@ -206,14 +310,12 @@ public class SigninServiceImpl implements SigninService {
             .claim("orgId", orgId)
             .claim("productCode", productCode)
             .claim("sessionId", session.getSessionId())
-            .issuedAt(new java.util.Date())
-            .expiration(new java.util.Date(System.currentTimeMillis() + jwtExpiration))
-            .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+            .issuedAt(new Date())
+            .expiration(new Date(System.currentTimeMillis() + jwtExpiration))
+            .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)))
             .compact();
 
-        // Update session with final token
         sessionService.updateSessionToken(session.getSessionId(), jwtToken);
-
         return new SigninResponse(jwtToken, session.getSessionId());
     }
 

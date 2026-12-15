@@ -26,9 +26,9 @@ public interface AuthorizationService {
     boolean hasPrivilege(Long userId, Long accountId, String privilegeCode);
 
     /**
-     * Check whether the user may access the given site within the account.
+     * Check whether the user may access the given group within the account.
      */
-    boolean hasSiteAccess(Long userId, Long accountId, String siteId, String siteCode);
+    boolean hasGroupAccess(Long userId, Long accountId, String groupId, String groupCode);
     
     /**
      * Reload policies from the database.

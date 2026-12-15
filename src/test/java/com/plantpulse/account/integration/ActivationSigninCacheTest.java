@@ -48,6 +48,9 @@ class ActivationSigninCacheTest {
     @Autowired
     private com.plantpulse.account.cache.CacheKeyManager cacheKeyManager;
 
+    @Autowired
+    private com.plantpulse.account.repository.ActivationTokenRepository activationTokenRepository;
+
     private SignupRequest signupRequest;
     private SigninRequest signinRequest;
     private ActivationRequest activationRequest;
@@ -65,6 +68,9 @@ class ActivationSigninCacheTest {
         signupRequest.setCompanyName("CacheTestCo");
         signupRequest.setEmailAddress("cache@test.com");
         signupRequest.setIndustryType("Technology");
+        signupRequest.setProductCode("PLANTPULSE");
+        signupRequest.setRegion("IN");
+        signupRequest.setBundleType("PLANT_MONITORING");
         signupRequest.setFirstName("Cache");
         signupRequest.setLastName("Test");
 
@@ -84,7 +90,7 @@ class ActivationSigninCacheTest {
     @Test
     void activationInvalidatesUserCacheAndSigninWarmsCache() throws Exception {
         // Step 1: Create account through signup
-        mockMvc.perform(post("/account/signup")
+        mockMvc.perform(post("/accounts/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(signupRequest)))
             .andExpect(status().isOk());
@@ -101,10 +107,15 @@ class ActivationSigninCacheTest {
         // Verify user is cached as INSERTED
         assertThat(user.getStatus()).isEqualTo(UserStatus.INSERTED);
 
-        // Step 2: Perform activation
-        mockMvc.perform(post("/account/activate")
-                .header("Host", account.getDomain())
-                .with(req -> { req.setServerName(account.getDomain()); return req; })
+        // Step 2: Perform activation with the emailed token (required; Host alone is not enough)
+        String token = activationTokenRepository
+                .findTopByEmailAddressAndAccountIdOrderByCreatedAtDesc("cache@test.com", account.getId())
+                .orElseThrow(() -> new AssertionError("signup did not create an activation token"))
+                .getToken();
+        mockMvc.perform(post("/accounts/activate")
+                .param("token", token)
+                .header("Host", account.getDomain() + ".localhost")
+                .with(req -> { req.setServerName(account.getDomain() + ".localhost"); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(activationRequest)))
             .andExpect(status().isOk());
@@ -117,7 +128,7 @@ class ActivationSigninCacheTest {
         cacheService.clear();
 
         // Step 4: Sign in
-        mockMvc.perform(post("/account/signin")
+        mockMvc.perform(post("/accounts/signin")
                 .contentType(MediaType.APPLICATION_JSON)
                 .with(req -> { req.setServerName("cachetestco"); return req; })
                 .header("Host", "cachetestco")

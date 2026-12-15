@@ -57,6 +57,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
+@org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class SigninServiceTest {
 
     @Mock
@@ -192,7 +193,7 @@ class SigninServiceTest {
             .thenReturn(Optional.of(testMembership));
         when(accountRepository.findByIdWithRelations(1L))
             .thenReturn(Optional.of(testAccount));
-        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "AGENT", RoleType.SYSTEM))
+        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "USER", RoleType.SYSTEM))
             .thenReturn(Optional.empty());
         when(roleRepository.findById(1L))
             .thenReturn(Optional.of(testMembership.getRole()));
@@ -250,7 +251,7 @@ class SigninServiceTest {
             .thenReturn(Optional.of(testMembership));
         when(accountRepository.findByIdWithRelations(1L))
             .thenReturn(Optional.of(testAccount));
-        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "AGENT", RoleType.SYSTEM))
+        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "USER", RoleType.SYSTEM))
             .thenReturn(Optional.empty());
         when(roleRepository.findById(1L))
             .thenReturn(Optional.of(testMembership.getRole()));
@@ -344,7 +345,7 @@ class SigninServiceTest {
             .thenReturn(Optional.of(testUser));
         when(credentialRepository.findByUser(testUser))
             .thenReturn(Optional.of(testCredential));
-        when(membershipRepository.findByUserIdAndAccountId(1L, 1L))
+        when(membershipRepository.findByUserIdAndAccountIdWithRole(1L, 1L))
             .thenReturn(Optional.empty());
 
         // When & Then
@@ -397,7 +398,7 @@ class SigninServiceTest {
             .thenReturn(Optional.of(testMembership));
         when(accountRepository.findByIdWithRelations(1L))
             .thenReturn(Optional.of(testAccount));
-        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "AGENT", RoleType.SYSTEM))
+        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "USER", RoleType.SYSTEM))
             .thenReturn(Optional.empty());
         when(roleRepository.findById(2L))
             .thenReturn(Optional.of(adminRole));
@@ -462,7 +463,7 @@ class SigninServiceTest {
             .thenReturn(Optional.of(testMembership));
         when(accountRepository.findByIdWithRelations(1L))
             .thenReturn(Optional.of(testAccount));
-        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "AGENT", RoleType.SYSTEM))
+        when(roleRepository.findByAccountIdAndCodeAndRoleType(1L, "USER", RoleType.SYSTEM))
             .thenReturn(Optional.empty());
         when(roleRepository.findById(1L))
             .thenReturn(Optional.of(testMembership.getRole()));

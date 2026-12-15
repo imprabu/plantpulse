@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  */
 public enum Role {
     ACCOUNT_ADMIN("Account Admin", "Account owner with full privileges across all sites"),
-    ADMIN("Admin", "Site administrator with management privileges on assigned sites"),
+    ADMIN("Admin", "Group administrator with management privileges on assigned sites"),
     USER("User", "Operator with read access on assigned sites");
 
     private final String displayName;

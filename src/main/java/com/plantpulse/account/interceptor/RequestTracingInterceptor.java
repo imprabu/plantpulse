@@ -25,8 +25,12 @@ public class RequestTracingInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        // Generate or extract request ID
+        // Prefer ID already set by RequestLoggingFilter (header, attribute, or MDC)
         String requestId = request.getHeader(REQUEST_ID_HEADER);
+        if (requestId == null || requestId.trim().isEmpty()) {
+            Object attrId = request.getAttribute(REQUEST_ID_MDC_KEY);
+            requestId = attrId != null ? attrId.toString() : MDC.get(REQUEST_ID_MDC_KEY);
+        }
         if (requestId == null || requestId.trim().isEmpty()) {
             requestId = UUID.randomUUID().toString();
         }
@@ -46,7 +50,7 @@ public class RequestTracingInterceptor implements HandlerInterceptor {
             MDC.put(USER_ID_MDC_KEY, userId.toString());
         }
         
-        // Extract account context from request attributes if available (set by DomainAccountInterceptor)
+        // Extract account context from request attributes if available (set by TenantFilter / DomainAccountInterceptor)
         Object accountId = request.getAttribute("accountId");
         Object domain = request.getAttribute("domain");
         if (accountId != null) {
@@ -70,14 +74,15 @@ public class RequestTracingInterceptor implements HandlerInterceptor {
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         try {
             long endTime = System.currentTimeMillis();
-            long startTime = (Long) request.getAttribute(START_TIME_ATTR);
+            Object startAttr = request.getAttribute(START_TIME_ATTR);
+            long startTime = startAttr instanceof Long ? (Long) startAttr : endTime;
             long duration = endTime - startTime;
             
             // Update MDC with final request information
             MDC.put("duration", String.valueOf(duration));
             MDC.put("statusCode", String.valueOf(response.getStatus()));
             
-            // Get account context from request attributes (set by DomainAccountInterceptor)
+            // Get account context from request attributes (set by TenantFilter / DomainAccountInterceptor)
             Object accountId = request.getAttribute("accountId");
             Object domain = request.getAttribute("domain");
             
@@ -88,13 +93,17 @@ public class RequestTracingInterceptor implements HandlerInterceptor {
                 MDC.put("domain", domain.toString());
             }
             
-            LoggingUtils.logBusinessOperation(logger, "REQUEST", "COMPLETED", 
-                "duration", duration, 
+            LoggingUtils.logBusinessOperation(logger, "REQUEST", "COMPLETED",
+                "duration", duration,
                 "statusCode", response.getStatus());
-            
+
         } finally {
-            // Clean up MDC
-            MDC.clear();
+            // Only remove interceptor-owned keys. Leave requestId/accountId/domain/statusCode/
+            // duration for RequestLoggingFilter's completion log (JSON layout reads statusCode
+            // from MDC). That filter clears MDC at the end of the request.
+            MDC.remove(METHOD_MDC_KEY);
+            MDC.remove(URI_MDC_KEY);
+            MDC.remove(USER_ID_MDC_KEY);
         }
     }
 }
