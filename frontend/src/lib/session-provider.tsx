@@ -190,6 +190,9 @@ export function SessionProvider({
         ...(session.bundleVersion != null
           ? { bundleVersion: session.bundleVersion }
           : {}),
+        ...(session.accountId != null
+          ? { accountId: String(session.accountId) }
+          : {}),
       });
       setTenant({
         companyName: session.companyName || accountDomain,

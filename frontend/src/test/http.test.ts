@@ -19,6 +19,7 @@ describe("apiRequest tenancy", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("rejects a request for a different tenant than the host", async () => {
@@ -34,6 +35,21 @@ describe("apiRequest tenancy", () => {
       apiRequest("/accounts/session", { accountDomain: "riverbendwater" }),
     ).rejects.toBeInstanceOf(ApiError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps ingest /v1 on the console origin instead of the PlantPulse API URL", async () => {
+    onHost("acmeplant.localhost");
+    vi.stubEnv("VITE_PLANTPULSE_API_URL", "http://127.0.0.1:3000");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiRequest("/v1/measurements/latest?accountId=1&groupId=3", {
+      token: "user-jwt",
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "/v1/measurements/latest?accountId=1&groupId=3",
+    );
   });
 
   it("sends no tenant header when the domain matches the host", async () => {

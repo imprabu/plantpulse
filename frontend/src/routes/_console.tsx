@@ -17,7 +17,7 @@ function Shell() {
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/groups", label: groupLabel, icon: MapPin },
     { to: "/devices", label: deviceLabel, icon: Cpu },
-    { to: "/measurements", label: "Measurements", icon: BarChart3 },
+    { to: "/measurements", label: "Measurements", icon: BarChart3, priv: "measurement.read" as const },
     { to: "/reports", label: s.term("report", { plural: true }), icon: FileText },
     { to: "/integrations", label: s.term("integration", { plural: true }), icon: Radio },
     { to: "/members", label: s.term("member", { plural: true }), icon: Users },

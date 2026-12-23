@@ -40,6 +40,10 @@ export type BundleSummary = {
   deviceTypes?: Array<Record<string, unknown>>;
   features?: BundleFeatures;
   dashboard?: { widgets?: Array<Record<string, unknown>> };
+  measurements?: {
+    defaultMetrics?: string[];
+    defaultRange?: string;
+  };
   reports?: Array<Record<string, unknown>>;
   integrations?: { connectors?: string[] };
   signup?: { questions?: Array<Record<string, unknown>> };
