@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "PlantPulse Phase A",
-    "description": "Ordered Phase A flow against local PlantPulse API (:3000).\n\n**Quick path (demo seed already in DB):**\n1. Select environment **PlantPulse Local** (`baseUrl` = http://127.0.0.1:3000).\n2. Run **00 Demo seed** \u2192 Signin owner \u2192 Session \u2192 Roles (skips signup/activate).\n3. Continue **07+** or **11\u201314** as needed. Site/device/integration IDs are prefilled from seed.\n4. **Channel folders (09 / 12 / 14):** use `http://127.0.0.1:3000` only \u2014 **no Host subdomain**. Folder pre-request mints `channelJwt` with `account_id`/`user_id` claims. Optional CLI: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1`.\n\n**Greenfield path:** run **01\u201314** in order (signup \u2192 activate \u2192 \u2026). People APIs need Host `{{accountDomain}}.localhost:3000` after signup; Channel APIs still do not.\n\nSeed login: owner@acmeplant.test / P@ssw0rd123 \u00b7 site PLANT-01 \u00b7 UV500-01 \u00b7 accountId/userId typically 1.\nWorker JobRunr: API is :3000; worker :8081; dashboard :8000 (not in this collection).\n\n\nPhase 0: every request has a pm.test status assertion. Run with: postman collection run postman/PlantPulse-PhaseA.postman_collection.json -e postman/PlantPulse-Local.postman_environment.json",
+    "description": "Ordered Phase A flow against local PlantPulse API (:3000).\n\n**Quick path (demo seed already in DB):**\n1. Select environment **PlantPulse Local** (`baseUrl` = http://127.0.0.1:3000).\n2. Run **00 Demo seed** \u2192 Signin owner \u2192 Session \u2192 Roles (skips signup/activate).\n3. Continue **07+** or **11\u201314** as needed. Group/device/integration IDs are prefilled from seed.\n4. **Channel folders (09 / 12 / 14):** use `http://127.0.0.1:3000` only \u2014 **no Host subdomain**. Folder pre-request mints `channelJwt` with `account_id`/`user_id` claims. Optional CLI: `python3 create_channel_jwt.py {{accountId}} {{userId}} v1`.\n\n**Greenfield path:** run **01\u201314** in order (signup \u2192 activate \u2192 \u2026). People APIs need Host `{{accountDomain}}.localhost:3000` after signup; Channel APIs still do not.\n\nSeed login: owner@acmeplant.test / P@ssw0rd123 \u00b7 group PLANT-01 \u00b7 UV500-01 \u00b7 accountId/userId typically 1.\nWorker JobRunr: API is :3000; worker :8081; dashboard :8000 (not in this collection).\n\n\nPhase 0: every request has a pm.test status assertion. Run with: postman collection run postman/PlantPulse-PhaseA.postman_collection.json -e postman/PlantPulse-Local.postman_environment.json",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -66,12 +66,12 @@
       "type": "default"
     },
     {
-      "key": "siteId",
+      "key": "groupId",
       "value": "",
       "type": "default"
     },
     {
-      "key": "siteCode",
+      "key": "groupCode",
       "value": "PLANT-01",
       "type": "default"
     },
@@ -295,7 +295,7 @@
           ]
         },
         {
-          "name": "GET list sites (capture seed siteId)",
+          "name": "GET list groups (capture seed groupId)",
           "request": {
             "method": "GET",
             "header": [
@@ -319,10 +319,10 @@
                   "if (pm.response.code === 200) {",
                   "  const list = pm.response.json();",
                   "  const arr = Array.isArray(list) ? list : [];",
-                  "  const site = arr.find(s => s.code === pm.environment.get(\"siteCode\")) || arr[0];",
-                  "  if (site) {",
-                  "    if (site.id) pm.environment.set(\"siteId\", site.id);",
-                  "    if (site.code) pm.environment.set(\"siteCode\", site.code);",
+                  "  const group = arr.find(s => s.code === pm.environment.get(\"groupCode\")) || arr[0];",
+                  "  if (group) {",
+                  "    if (group.id) pm.environment.set(\"groupId\", group.id);",
+                  "    if (group.code) pm.environment.set(\"groupCode\", group.code);",
                   "  }",
                   "}"
                 ],
@@ -345,7 +345,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/devices?siteCode={{siteCode}}"
+            "url": "{{baseUrl}}/accounts/devices?groupCode={{groupCode}}"
           },
           "event": [
             {
@@ -361,8 +361,8 @@
                   "    if (dev.id) pm.environment.set(\"deviceId\", String(dev.id));",
                   "    if (dev.deviceCode) pm.environment.set(\"deviceCode\", dev.deviceCode);",
                   "    if (dev.deviceType) pm.environment.set(\"deviceType\", dev.deviceType);",
-                  "    if (dev.siteId) pm.environment.set(\"siteId\", String(dev.siteId));",
-                  "    if (dev.siteCode) pm.environment.set(\"siteCode\", dev.siteCode);",
+                  "    if (dev.groupId) pm.environment.set(\"groupId\", String(dev.groupId));",
+                  "    if (dev.groupCode) pm.environment.set(\"groupCode\", dev.groupCode);",
                   "  }",
                   "}"
                 ],
@@ -374,7 +374,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.environment.set(\"siteCode\", \"PLANT-01\");",
+                  "pm.environment.set(\"groupCode\", \"PLANT-01\");",
                   "pm.environment.set(\"deviceCode\", \"UV500-01\");",
                   "pm.environment.set(\"deviceType\", \"HORIBA_STP\");",
                   "pm.environment.set(\"gatewayDeviceCode\", \"TRB142-01\");"
@@ -485,6 +485,66 @@
             },
             "url": "{{baseUrl}}/accounts/signup",
             "description": "Creates Organization + Account + ACCOUNT_ADMIN membership (pending activation). Response includes account domain \u2014 store as accountDomain (e.g. acmeplant)."
+          }
+        },
+        {
+          "name": "GET created account bundle",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Mint Channel JWT (HS256). Account comes from claims \u2014 no Host subdomain needed.",
+                  "var CryptoJS = require('crypto-js');",
+                  "function b64url(wordArray) {",
+                  "  return CryptoJS.enc.Base64.stringify(wordArray).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');",
+                  "}",
+                  "const accountId = pm.environment.get('accountId') || '1';",
+                  "const userId = pm.environment.get('userId') || '1';",
+                  "const secret = pm.environment.get('channelAuthKeyV1') || 'zcPXq33YkT6zxK950bMR+I5bmEEJ/YZ/IFeR/ogeVVM=';",
+                  "const now = Math.floor(Date.now() / 1000);",
+                  "const header = { alg: 'HS256', typ: 'JWT' };",
+                  "const payload = {",
+                  "  key_version: 'v1',",
+                  "  iat: now,",
+                  "  exp: now + 3600,",
+                  "  account_id: String(accountId),",
+                  "  user_id: String(userId)",
+                  "};",
+                  "const encHeader = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header)));",
+                  "const encPayload = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+                  "const sig = b64url(CryptoJS.HmacSHA256(encHeader + '.' + encPayload, secret));",
+                  "const token = encHeader + '.' + encPayload + '.' + sig;",
+                  "pm.environment.set('channelJwt', token);",
+                  "console.log('Minted channelJwt for accountId=' + accountId + ' userId=' + userId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"created account bundle\", () => {",
+                  "  pm.expect(j.bundleType).to.eql(\"PLANT_MONITORING\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/{{accountId}}/bundle",
+            "description": "Signup already sends bundleType PLANT_MONITORING. After the created account id is known, this reads that account bundle. Mint channelJwt for the created account before running if accountId was replaced."
           }
         }
       ]
@@ -660,7 +720,7 @@
               }
             ],
             "url": "{{baseUrl}}/accounts/session",
-            "description": "Expect siteScope.mode = ALL_SITES for ACCOUNT_ADMIN."
+            "description": "Expect groupScope.mode = ALL_GROUPS for ACCOUNT_ADMIN."
           }
         }
       ]
@@ -707,10 +767,10 @@
       ]
     },
     {
-      "name": "07 Sites",
+      "name": "07 Groups",
       "item": [
         {
-          "name": "POST create site",
+          "name": "POST create group",
           "event": [
             {
               "listen": "test",
@@ -719,8 +779,8 @@
                   "pm.test(\"status ok or conflict\", () => pm.expect([200, 201, 400, 401, 403, 409]).to.include(pm.response.code));",
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "  const j = pm.response.json();",
-                  "  if (j.id) pm.environment.set(\"createdSiteId\", String(j.id));",
-                  "  if (j.code) pm.environment.set(\"createdSiteCode\", j.code);",
+                  "  if (j.id) pm.environment.set(\"createdGroupId\", String(j.id));",
+                  "  if (j.code) pm.environment.set(\"createdGroupCode\", j.code);",
                   "}"
                 ]
               }
@@ -731,7 +791,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "const code = \"PP-SITE-\" + Date.now().toString(36).toUpperCase();",
-                  "pm.environment.set(\"createdSiteCode\", code);"
+                  "pm.environment.set(\"createdGroupCode\", code);"
                 ]
               }
             }
@@ -754,13 +814,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"code\": \"{{createdSiteCode}}\",\n  \"name\": \"Postman ephemeral\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"kind\": \"STP\"\n}"
+              "raw": "{\n  \"code\": \"{{createdGroupCode}}\",\n  \"name\": \"Postman ephemeral\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"kind\": \"STP\"\n}"
             },
             "url": "{{baseUrl}}/accounts/{{groupsPath}}"
           }
         },
         {
-          "name": "GET list sites",
+          "name": "GET list groups",
           "request": {
             "method": "GET",
             "header": [
@@ -788,7 +848,7 @@
           ]
         },
         {
-          "name": "GET sites page (paged + search)",
+          "name": "GET groups page (paged + search)",
           "request": {
             "method": "GET",
             "header": [
@@ -816,7 +876,7 @@
           ]
         },
         {
-          "name": "GET site by code",
+          "name": "GET group by code",
           "request": {
             "method": "GET",
             "header": [
@@ -829,7 +889,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{siteCode}}"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{groupCode}}"
           },
           "event": [
             {
@@ -840,7 +900,7 @@
                   "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "if (pm.response.code === 200) {",
                   "  const j = pm.response.json();",
-                  "  if (j.id && pm.environment.get(\"createdSiteCode\")) pm.environment.set(\"createdSiteId\", String(j.id));",
+                  "  if (j.id && pm.environment.get(\"createdGroupCode\")) pm.environment.set(\"createdGroupId\", String(j.id));",
                   "}"
                 ]
               }
@@ -850,15 +910,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const code = pm.environment.get(\"createdSiteCode\") || \"PLANT-01\";",
-                  "pm.environment.set(\"siteCode\", code);"
+                  "const code = pm.environment.get(\"createdGroupCode\") || \"PLANT-01\";",
+                  "pm.environment.set(\"groupCode\", code);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "PATCH update site",
+          "name": "PATCH update group",
           "request": {
             "method": "PATCH",
             "header": [
@@ -879,7 +939,7 @@
               "mode": "raw",
               "raw": "{\n  \"name\": \"Main STP Plant (Updated)\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
             },
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdGroupId}}"
           },
           "event": [
             {
@@ -896,8 +956,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"createdSiteId\")) {",
-                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "if (!pm.environment.get(\"createdGroupId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdGroupId missing\");",
                   "  pm.execution.skipRequest();",
                   "}"
                 ]
@@ -906,7 +966,7 @@
           ]
         },
         {
-          "name": "POST site status INACTIVE (site.status; devices untouched)",
+          "name": "POST group status INACTIVE (group.status; devices untouched)",
           "request": {
             "method": "POST",
             "header": [
@@ -927,7 +987,7 @@
               "mode": "raw",
               "raw": "{\n  \"status\": \"INACTIVE\"\n}"
             },
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/status"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdGroupId}}/status"
           },
           "event": [
             {
@@ -944,8 +1004,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"createdSiteId\")) {",
-                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "if (!pm.environment.get(\"createdGroupId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdGroupId missing\");",
                   "  pm.execution.skipRequest();",
                   "}"
                 ]
@@ -954,7 +1014,7 @@
           ]
         },
         {
-          "name": "GET sites page (operationalStatus=INACTIVE)",
+          "name": "GET groups page (operationalStatus=INACTIVE)",
           "request": {
             "method": "GET",
             "header": [
@@ -982,7 +1042,7 @@
           ]
         },
         {
-          "name": "POST site status ACTIVE",
+          "name": "POST group status ACTIVE",
           "request": {
             "method": "POST",
             "header": [
@@ -1003,7 +1063,7 @@
               "mode": "raw",
               "raw": "{\n  \"status\": \"ACTIVE\"\n}"
             },
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/status"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdGroupId}}/status"
           },
           "event": [
             {
@@ -1020,8 +1080,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"createdSiteId\")) {",
-                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "if (!pm.environment.get(\"createdGroupId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdGroupId missing\");",
                   "  pm.execution.skipRequest();",
                   "}"
                 ]
@@ -1030,7 +1090,7 @@
           ]
         },
         {
-          "name": "GET list sites (status=ARCHIVED)",
+          "name": "GET list groups (status=ARCHIVED)",
           "request": {
             "method": "GET",
             "header": [
@@ -1059,7 +1119,7 @@
           ]
         },
         {
-          "name": "POST archive site (site.archive; cascades to ACTIVE devices)",
+          "name": "POST archive group (group.archive; cascades to ACTIVE devices)",
           "request": {
             "method": "POST",
             "header": [
@@ -1072,7 +1132,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/archive"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdGroupId}}/archive"
           },
           "event": [
             {
@@ -1082,7 +1142,7 @@
                 "exec": [
                   "pm.test('200 ARCHIVED', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ARCHIVED'); });",
                   "pm.test('purgeAt set', () => pm.expect(pm.response.json().purgeAt).to.not.be.null);",
-                  "console.log('devices archived with site:', pm.response.json().affectedDeviceCount);"
+                  "console.log('devices archived with group:', pm.response.json().affectedDeviceCount);"
                 ]
               }
             },
@@ -1091,8 +1151,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"createdSiteId\")) {",
-                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "if (!pm.environment.get(\"createdGroupId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdGroupId missing\");",
                   "  pm.execution.skipRequest();",
                   "}"
                 ]
@@ -1101,7 +1161,7 @@
           ]
         },
         {
-          "name": "POST create device under archived site (expect 400 error.site.archived)",
+          "name": "POST create device under archived group (expect 400 error.group.archived)",
           "request": {
             "method": "POST",
             "header": [
@@ -1118,7 +1178,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/devices",
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdGroupId}}/devices",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"deviceCode\": \"BLOCKED-01\",\n  \"deviceType\": \"GATEWAY\"\n}"
@@ -1130,7 +1190,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('blocked', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().code).to.eql('error.site.archived'); });"
+                  "pm.test('blocked', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().code).to.eql('error.group.archived'); });"
                 ]
               }
             },
@@ -1139,8 +1199,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"createdSiteId\")) {",
-                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "if (!pm.environment.get(\"createdGroupId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdGroupId missing\");",
                   "  pm.execution.skipRequest();",
                   "}"
                 ]
@@ -1149,7 +1209,7 @@
           ]
         },
         {
-          "name": "POST restore site (site.archive; restores devices archived with it)",
+          "name": "POST restore group (group.archive; restores devices archived with it)",
           "request": {
             "method": "POST",
             "header": [
@@ -1162,7 +1222,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdSiteId}}/restore"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{createdGroupId}}/restore"
           },
           "event": [
             {
@@ -1172,7 +1232,7 @@
                 "exec": [
                   "pm.test('200 ACTIVE', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ACTIVE'); });",
                   "console.log(\"devices restored:\", pm.response.json().affectedDeviceCount);",
-                  "pm.environment.set(\"siteCode\", \"PLANT-01\");",
+                  "pm.environment.set(\"groupCode\", \"PLANT-01\");",
                   "pm.environment.set(\"deviceCode\", \"UV500-01\");",
                   "pm.environment.set(\"deviceType\", \"HORIBA_STP\");",
                   "pm.environment.set(\"gatewayDeviceCode\", \"TRB142-01\");"
@@ -1184,8 +1244,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.environment.get(\"createdSiteId\")) {",
-                  "  console.warn(\"skipping lifecycle request; createdSiteId missing\");",
+                  "if (!pm.environment.get(\"createdGroupId\")) {",
+                  "  console.warn(\"skipping lifecycle request; createdGroupId missing\");",
                   "  pm.execution.skipRequest();",
                   "}"
                 ]
@@ -1227,7 +1287,7 @@
           ]
         },
         {
-          "name": "POST invite ADMIN (with siteIds)",
+          "name": "POST invite ADMIN (with groupIds)",
           "request": {
             "method": "POST",
             "header": [
@@ -1246,10 +1306,10 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emailAddress\": \"{{memberEmail}}\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"Bob\",\n  \"lastName\": \"Admin\",\n  \"siteIds\": [\"{{siteId}}\"]\n}"
+              "raw": "{\n  \"emailAddress\": \"{{memberEmail}}\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"Bob\",\n  \"lastName\": \"Admin\",\n  \"groupIds\": [\"{{groupId}}\"]\n}"
             },
             "url": "{{baseUrl}}/accounts/members/invite",
-            "description": "Requires siteIds for ADMIN. Expect 400 without them."
+            "description": "Requires groupIds for ADMIN. Expect 400 without them."
           },
           "event": [
             {
@@ -1264,7 +1324,7 @@
           ]
         },
         {
-          "name": "POST invite ADMIN without sites (expect 400)",
+          "name": "POST invite ADMIN without groups (expect 400)",
           "request": {
             "method": "POST",
             "header": [
@@ -1283,7 +1343,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emailAddress\": \"nosite@acmeplant.test\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"No\",\n  \"lastName\": \"Site\"\n}"
+              "raw": "{\n  \"emailAddress\": \"nosite@acmeplant.test\",\n  \"roleId\": {{adminRoleId}},\n  \"firstName\": \"No\",\n  \"lastName\": \"Group\"\n}"
             },
             "url": "{{baseUrl}}/accounts/members/invite"
           },
@@ -1405,7 +1465,7 @@
           ]
         },
         {
-          "name": "POST authorize check (measurement.read + site)",
+          "name": "POST authorize check (measurement.read + group)",
           "request": {
             "method": "POST",
             "header": [
@@ -1420,7 +1480,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"siteCode\": \"{{siteCode}}\"\n}"
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"groupCode\": \"{{groupCode}}\",\n  \"groupId\": \"{{groupId}}\"\n}"
             },
             "url": "{{baseUrl}}/channel/accounts/authorize/check"
           },
@@ -1437,7 +1497,7 @@
           ]
         },
         {
-          "name": "POST authorize check (wrong site \u2014 expect authorized false)",
+          "name": "POST authorize check (wrong group \u2014 expect authorized false)",
           "request": {
             "method": "POST",
             "header": [
@@ -1452,7 +1512,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"siteCode\": \"DOES-NOT-EXIST\"\n}"
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountId\": {{accountId}},\n  \"privilegeCode\": \"measurement.read\",\n  \"groupCode\": \"DOES-NOT-EXIST\"\n}"
             },
             "url": "{{baseUrl}}/channel/accounts/authorize/check"
           },
@@ -1497,14 +1557,56 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"account info shape\", () => {",
+                  "  pm.expect(j.id).to.exist;",
+                  "  pm.expect(j.domain).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(j.plan).to.exist;",
+                  "  pm.expect(j.status).to.exist;",
+                  "});",
+                  "if (j.id) pm.environment.set(\"accountId\", String(j.id));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "GET channel list sites",
+          "name": "GET channel account bundle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"demo bundle is PLANT_MONITORING\", () => {",
+                  "  pm.expect(j.bundleType).to.eql(\"PLANT_MONITORING\");",
+                  "  const types = (j.deviceTypes || []).map(t => t.code);",
+                  "  pm.expect(types).to.include(\"HORIBA_STP\");",
+                  "  const horiba = (j.deviceTypes || []).find(t => t.code === \"HORIBA_STP\");",
+                  "  const params = (horiba.io || []).map(r => r.parameter);",
+                  "  pm.expect(params).to.include.members([\"COD\", \"BOD\", \"TSS\", \"pH\", \"NH4-N\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{channelJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/channel/accounts/{{accountId}}/bundle",
+            "description": "Resolved bundle catalog. Demo account must be PLANT_MONITORING with HORIBA_STP parameters COD, BOD, TSS, pH, NH4-N."
+          }
+        },
+        {
+          "name": "GET channel list groups",
           "request": {
             "method": "GET",
             "header": [
@@ -1521,7 +1623,7 @@
               "path": [
                 "channel",
                 "accounts",
-                "sites"
+                "groups"
               ]
             }
           },
@@ -1538,7 +1640,7 @@
           ]
         },
         {
-          "name": "GET channel site by code",
+          "name": "GET channel group by code",
           "request": {
             "method": "GET",
             "header": [
@@ -1548,15 +1650,15 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/channel/accounts/{{groupsPath}}/{{siteCode}}",
+              "raw": "{{baseUrl}}/channel/accounts/{{groupsPath}}/{{groupCode}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "channel",
                 "accounts",
-                "sites",
-                "{{siteCode}}"
+                "groups",
+                "{{groupCode}}"
               ]
             }
           },
@@ -1573,7 +1675,7 @@
           ]
         },
         {
-          "name": "GET channel list sites (status=ALL)",
+          "name": "GET channel list groups (status=ALL)",
           "request": {
             "method": "GET",
             "header": [
@@ -1597,7 +1699,7 @@
           ]
         },
         {
-          "name": "GET channel site purges (tombstones since)",
+          "name": "GET channel group purges (tombstones since)",
           "request": {
             "method": "GET",
             "header": [
@@ -1650,14 +1752,14 @@
       "name": "11 Devices",
       "item": [
         {
-          "name": "GET resolve PLANT-01 siteId",
+          "name": "GET resolve PLANT-01 groupId",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.environment.set(\"siteCode\", \"PLANT-01\");"
+                  "pm.environment.set(\"groupCode\", \"PLANT-01\");"
                 ]
               }
             },
@@ -1669,10 +1771,10 @@
                   "pm.test(\"status 2xx\", () => pm.expect(pm.response.code).to.be.within(200, 299));",
                   "if (pm.response.code === 200) {",
                   "  const j = pm.response.json();",
-                  "  if (j.id) pm.environment.set(\"siteId\", String(j.id));",
-                  "  if (j.code) pm.environment.set(\"siteCode\", j.code);",
+                  "  if (j.id) pm.environment.set(\"groupId\", String(j.id));",
+                  "  if (j.code) pm.environment.set(\"groupCode\", j.code);",
                   "}",
-                  "pm.test(\"seed siteId\", () => pm.expect(pm.environment.get(\"siteId\")).to.eql(\"1\"));"
+                  "pm.test(\"seed groupId\", () => pm.expect(pm.environment.get(\"groupId\")).to.eql(\"1\"));"
                 ]
               }
             }
@@ -1689,11 +1791,11 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{siteCode}}"
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{groupCode}}"
           }
         },
         {
-          "name": "POST create device under site",
+          "name": "POST create device under group",
           "request": {
             "method": "POST",
             "header": [
@@ -1710,7 +1812,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{siteId}}/devices",
+            "url": "{{baseUrl}}/accounts/{{groupsPath}}/{{groupId}}/devices",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"deviceCode\": \"{{createdDeviceCode}}\",\n  \"deviceType\": \"{{deviceType}}\",\n  \"model\": \"UV500\",\n  \"serial\": \"SN-POSTMAN\"\n}"
@@ -1731,7 +1833,7 @@
                   "  }",
                   "  if (j.deviceCode) pm.environment.set(\"createdDeviceCode\", j.deviceCode);",
                   "  if (j.deviceType) pm.environment.set(\"createdDeviceType\", j.deviceType);",
-                  "  if (j.siteId) pm.environment.set(\"siteId\", String(j.siteId));",
+                  "  if (j.groupId) pm.environment.set(\"groupId\", String(j.groupId));",
                   "}"
                 ]
               }
@@ -1744,7 +1846,7 @@
                   "const code = \"PP-DEV-\" + Date.now().toString(36);",
                   "pm.environment.set(\"createdDeviceCode\", code);",
                   "pm.environment.set(\"deviceCode\", code);",
-                  "pm.environment.set(\"siteCode\", \"PLANT-01\");"
+                  "pm.environment.set(\"groupCode\", \"PLANT-01\");"
                 ]
               }
             }
@@ -1764,7 +1866,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/devices?siteCode={{siteCode}}"
+            "url": "{{baseUrl}}/accounts/devices?groupCode={{groupCode}}"
           },
           "event": [
             {
@@ -1785,8 +1887,8 @@
                   "    pm.environment.set(\"deviceId\", String(dev.id));",
                   "    if (dev.deviceCode) pm.environment.set(\"deviceCode\", dev.deviceCode);",
                   "    if (dev.deviceType) pm.environment.set(\"deviceType\", dev.deviceType);",
-                  "    if (dev.siteId) pm.environment.set(\"siteId\", String(dev.siteId));",
-                  "    if (dev.siteCode) pm.environment.set(\"siteCode\", dev.siteCode);",
+                  "    if (dev.groupId) pm.environment.set(\"groupId\", String(dev.groupId));",
+                  "    if (dev.groupCode) pm.environment.set(\"groupCode\", dev.groupCode);",
                   "  }",
                   "}",
                   "pm.test(\"deviceId captured\", () => pm.expect(pm.environment.get(\"deviceId\")).to.be.ok);"
@@ -1798,7 +1900,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.environment.set(\"siteCode\", \"PLANT-01\");"
+                  "pm.environment.set(\"groupCode\", \"PLANT-01\");"
                 ]
               }
             }
@@ -2041,7 +2143,7 @@
     },
     {
       "name": "12 Channel devices",
-      "description": "S2S Channel APIs. Auth = Bearer {{channelJwt}} with account_id/user_id claims.\n\n- Call against {{baseUrl}} (http://127.0.0.1:3000). Do **not** set Host subdomain \u2014 TenantFilter skips Host resolution for /channel/**; ChannelAuthFilter sets account from JWT.\n- Folder pre-request mints a fresh channelJwt from accountId/userId + channelAuthKeyV1 (same as application.properties / create_channel_jwt.py).\n- Run **00 Demo seed** first so accountId/userId are set (seed defaults: 1 / 1).\n\nFilters on list: siteCode, deviceType, includeArchived.",
+      "description": "S2S Channel APIs. Auth = Bearer {{channelJwt}} with account_id/user_id claims.\n\n- Call against {{baseUrl}} (http://127.0.0.1:3000). Do **not** set Host subdomain \u2014 TenantFilter skips Host resolution for /channel/**; ChannelAuthFilter sets account from JWT.\n- Folder pre-request mints a fresh channelJwt from accountId/userId + channelAuthKeyV1 (same as application.properties / create_channel_jwt.py).\n- Run **00 Demo seed** first so accountId/userId are set (seed defaults: 1 / 1).\n\nFilters on list: groupCode, deviceType, includeArchived.",
       "event": [
         {
           "listen": "prerequest",
@@ -2098,8 +2200,8 @@
               ],
               "query": [
                 {
-                  "key": "siteCode",
-                  "value": "{{siteCode}}",
+                  "key": "groupCode",
+                  "value": "{{groupCode}}",
                   "disabled": true
                 },
                 {
@@ -2130,7 +2232,7 @@
                   "    if (seed.deviceCode) pm.environment.set(\"deviceCode\", seed.deviceCode);",
                   "    if (seed.deviceType) pm.environment.set(\"deviceType\", seed.deviceType);",
                   "    if (seed.id) pm.environment.set(\"deviceId\", seed.id);",
-                  "    if (seed.siteCode) pm.environment.set(\"siteCode\", seed.siteCode);",
+                  "    if (seed.groupCode) pm.environment.set(\"groupCode\", seed.groupCode);",
                   "  }",
                   "}"
                 ]
@@ -2139,7 +2241,7 @@
           ]
         },
         {
-          "name": "GET channel devices (site + type)",
+          "name": "GET channel devices (group + type)",
           "request": {
             "method": "GET",
             "header": [
@@ -2149,7 +2251,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/channel/accounts/devices?siteCode={{siteCode}}&deviceType={{deviceType}}",
+              "raw": "{{baseUrl}}/channel/accounts/devices?groupCode={{groupCode}}&deviceType={{deviceType}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2160,8 +2262,8 @@
               ],
               "query": [
                 {
-                  "key": "siteCode",
-                  "value": "{{siteCode}}"
+                  "key": "groupCode",
+                  "value": "{{groupCode}}"
                 },
                 {
                   "key": "deviceType",
@@ -2317,7 +2419,7 @@
             "url": "{{baseUrl}}/accounts/integrations",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Partner REST Hook\",\n  \"type\": \"CUSTOM_REST\",\n  \"pushMode\": \"ON_EVERY_ACCEPTED\",\n  \"config\": {\n    \"url\": \"https://partner.example/hooks/telemetry\",\n    \"method\": \"POST\",\n    \"authType\": \"BEARER\",\n    \"timeoutMs\": 5000\n  },\n  \"bindings\": [{\"siteCode\": \"{{siteCode}}\"}],\n  \"paramMaps\": [{\"sourceParameter\": \"cod\", \"targetParameter\": \"cod\", \"targetUnit\": \"mg/L\", \"flagDefault\": \"U\", \"enabled\": true}],\n  \"secrets\": {\"bearer_token\": \"{{integrationSecretPlaceholder}}\"}\n}"
+              "raw": "{\n  \"name\": \"Partner REST Hook\",\n  \"type\": \"CUSTOM_REST\",\n  \"pushMode\": \"ON_EVERY_ACCEPTED\",\n  \"config\": {\n    \"url\": \"https://partner.example/hooks/telemetry\",\n    \"method\": \"POST\",\n    \"authType\": \"BEARER\",\n    \"timeoutMs\": 5000\n  },\n  \"bindings\": [{\"groupCode\": \"{{groupCode}}\"}],\n  \"paramMaps\": [{\"sourceParameter\": \"cod\", \"targetParameter\": \"cod\", \"targetUnit\": \"mg/L\", \"flagDefault\": \"U\", \"enabled\": true}],\n  \"secrets\": {\"bearer_token\": \"{{integrationSecretPlaceholder}}\"}\n}"
             }
           },
           "event": [
@@ -2356,7 +2458,7 @@
             "url": "{{baseUrl}}/accounts/integrations",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"CPCB ODAMS\",\n  \"type\": \"PCB_ODAMS\",\n  \"pushMode\": \"PCB_15MIN\",\n  \"config\": {\n    \"endpoint\": \"https://cems.cpcb.gov.in/v1.0/industry/data\",\n    \"stationId\": \"STATION-PLACEHOLDER\",\n    \"iotDeviceId\": \"DEVICE-PLACEHOLDER\",\n    \"timezone\": \"Asia/Kolkata\"\n  },\n  \"bindings\": [{\"siteCode\": \"{{siteCode}}\", \"deviceCode\": \"{{deviceCode}}\"}],\n  \"paramMaps\": [{\"sourceParameter\": \"cod\", \"targetParameter\": \"cod\", \"targetUnit\": \"mg/L\", \"flagDefault\": \"U\", \"enabled\": true}],\n  \"secrets\": {\"odams_token_id\": \"{{integrationSecretPlaceholder}}\", \"odams_rsa_public_pem\": \"-----BEGIN PUBLIC KEY-----\\nPLACEHOLDER\\n-----END PUBLIC KEY-----\"}\n}"
+              "raw": "{\n  \"name\": \"CPCB ODAMS\",\n  \"type\": \"PCB_ODAMS\",\n  \"pushMode\": \"PCB_15MIN\",\n  \"config\": {\n    \"endpoint\": \"https://cems.cpcb.gov.in/v1.0/industry/data\",\n    \"stationId\": \"STATION-PLACEHOLDER\",\n    \"iotDeviceId\": \"DEVICE-PLACEHOLDER\",\n    \"timezone\": \"Asia/Kolkata\"\n  },\n  \"bindings\": [{\"groupCode\": \"{{groupCode}}\", \"deviceCode\": \"{{deviceCode}}\"}],\n  \"paramMaps\": [{\"sourceParameter\": \"cod\", \"targetParameter\": \"cod\", \"targetUnit\": \"mg/L\", \"flagDefault\": \"U\", \"enabled\": true}],\n  \"secrets\": {\"odams_token_id\": \"{{integrationSecretPlaceholder}}\", \"odams_rsa_public_pem\": \"-----BEGIN PUBLIC KEY-----\\nPLACEHOLDER\\n-----END PUBLIC KEY-----\"}\n}"
             }
           },
           "event": [
@@ -2720,7 +2822,7 @@
     },
     {
       "name": "15 Gap contracts (G3 / G4 / UC-DEV)",
-      "description": "Contract stubs for discover, site-kinds, device-custom-fields. Run after 00 Demo seed; mint channelJwt only for Channel folders.",
+      "description": "Contract stubs for discover, group-kinds, device-custom-fields. Run after 00 Demo seed; mint channelJwt only for Channel folders.",
       "item": [
         {
           "name": "POST signin discover (base Host)",
@@ -2796,7 +2898,7 @@
           ]
         },
         {
-          "name": "GET site-kinds",
+          "name": "GET group-kinds",
           "request": {
             "method": "GET",
             "header": [
@@ -2824,7 +2926,7 @@
           ]
         },
         {
-          "name": "POST site-kind (custom Other)",
+          "name": "POST group-kind (custom Other)",
           "request": {
             "method": "POST",
             "header": [
@@ -2843,7 +2945,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"code\": \"CUSTOM_PILOT\",\n  \"label\": \"Custom Pilot Site\"\n}"
+              "raw": "{\n  \"code\": \"CUSTOM_PILOT\",\n  \"label\": \"Custom Pilot Group\"\n}"
             },
             "url": "{{baseUrl}}/accounts/{{groupKindsPath}}"
           },
@@ -2927,7 +3029,7 @@
     },
     {
       "name": "16 Settings IAM",
-      "description": "Privileges, role detail/custom, device-custom-fields, member siteScope patch",
+      "description": "Privileges, role detail/custom, device-custom-fields, member groupScope patch",
       "item": [
         {
           "name": "GET privileges",
@@ -3005,7 +3107,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"code\": \"OPS_CUSTOM\",\n  \"name\": \"Ops Custom\",\n  \"privilegeCodes\": [\"site.view\", \"device.view\"]\n}"
+              "raw": "{\n  \"code\": \"OPS_CUSTOM\",\n  \"name\": \"Ops Custom\",\n  \"privilegeCodes\": [\"group.view\", \"device.view\"]\n}"
             },
             "url": "{{baseUrl}}/accounts/roles"
           },
@@ -3050,7 +3152,7 @@
           ]
         },
         {
-          "name": "GET members (siteScope)",
+          "name": "GET members (groupScope)",
           "request": {
             "method": "GET",
             "header": [
@@ -3112,7 +3214,7 @@
       "description": "Generic bulk actions. Up to 5 ids run inline (200, mode=SYNC). More are queued for the JobRunr worker (202, mode=ASYNC, jobId) \u2014 poll GET /accounts/bulk-jobs/{id}. Needs bootRunWorker for ASYNC.",
       "item": [
         {
-          "name": "POST bulk archive sites (<=5 ids, SYNC)",
+          "name": "POST bulk archive groups (<=5 ids, SYNC)",
           "request": {
             "method": "POST",
             "header": [
@@ -3131,7 +3233,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"ARCHIVE\",\n  \"ids\": [\n    {{siteId}}\n  ]\n}"
+              "raw": "{\n  \"entityType\": \"GROUP\",\n  \"action\": \"ARCHIVE\",\n  \"ids\": [\n    {{groupId}}\n  ]\n}"
             },
             "url": "{{baseUrl}}/accounts/bulk-jobs"
           },
@@ -3148,7 +3250,7 @@
           ]
         },
         {
-          "name": "POST bulk modify sites (>5 ids, ASYNC)",
+          "name": "POST bulk modify groups (>5 ids, ASYNC)",
           "event": [
             {
               "listen": "test",
@@ -3181,13 +3283,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"MODIFY\",\n  \"ids\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6\n  ],\n  \"payload\": {\n    \"timezone\": \"Asia/Kolkata\",\n    \"address\": \"12 Lake Road\"\n  }\n}"
+              "raw": "{\n  \"entityType\": \"GROUP\",\n  \"action\": \"MODIFY\",\n  \"ids\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6\n  ],\n  \"payload\": {\n    \"timezone\": \"Asia/Kolkata\",\n    \"address\": \"12 Lake Road\"\n  }\n}"
             },
             "url": "{{baseUrl}}/accounts/bulk-jobs"
           }
         },
         {
-          "name": "POST bulk status sites INACTIVE (site.status)",
+          "name": "POST bulk status groups INACTIVE (group.status)",
           "request": {
             "method": "POST",
             "header": [
@@ -3206,7 +3308,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"STATUS\",\n  \"ids\": [\n    {{siteId}}\n  ],\n  \"payload\": {\n    \"status\": \"INACTIVE\"\n  }\n}"
+              "raw": "{\n  \"entityType\": \"GROUP\",\n  \"action\": \"STATUS\",\n  \"ids\": [\n    {{groupId}}\n  ],\n  \"payload\": {\n    \"status\": \"INACTIVE\"\n  }\n}"
             },
             "url": "{{baseUrl}}/accounts/bulk-jobs"
           },
@@ -3251,7 +3353,7 @@
           ]
         },
         {
-          "name": "GET recent bulk jobs (SITE)",
+          "name": "GET recent bulk jobs (GROUP)",
           "request": {
             "method": "GET",
             "header": [
@@ -3264,7 +3366,7 @@
                 "value": "{{accountDomain}}.localhost:3000"
               }
             ],
-            "url": "{{baseUrl}}/accounts/bulk-jobs?entityType=SITE&limit=10"
+            "url": "{{baseUrl}}/accounts/bulk-jobs?entityType=GROUP&limit=10"
           },
           "event": [
             {
@@ -3298,7 +3400,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"entityType\": \"SITE\",\n  \"action\": \"MODIFY\",\n  \"ids\": [\n    {{siteId}}\n  ],\n  \"payload\": {}\n}"
+              "raw": "{\n  \"entityType\": \"GROUP\",\n  \"action\": \"MODIFY\",\n  \"ids\": [\n    {{groupId}}\n  ],\n  \"payload\": {}\n}"
             },
             "url": "{{baseUrl}}/accounts/bulk-jobs"
           },
