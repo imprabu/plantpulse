@@ -29,8 +29,22 @@ export type RequestOptions = {
 
 const API_PREFIX: string = import.meta.env["VITE_PLANTPULSE_API_PREFIX"] ?? "";
 
+function isAbsoluteUrl(path: string): boolean {
+  return /^https?:\/\//i.test(path);
+}
+
 function buildUrl(path: string): string {
+  if (isAbsoluteUrl(path)) {
+    return path;
+  }
   const p = path.startsWith("/") ? path : `/${path}`;
+  if (p === "/v1" || p.startsWith("/v1/")) {
+    const telemetryBase =
+      (
+        import.meta.env["VITE_TELEMETRY_BASE_URL"] as string | undefined
+      )?.replace(/\/$/, "") ?? "";
+    return telemetryBase ? `${telemetryBase}${p}` : p;
+  }
   if (API_PREFIX) {
     return `${API_PREFIX.replace(/\/$/, "")}${p}`;
   }

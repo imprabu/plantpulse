@@ -77,6 +77,14 @@ public class BundleController {
         m.put("metrics", b.metrics());
         m.put("deviceTypes", b.deviceTypes());
         m.put("features", b.features());
+        Object measurements = b.raw().get("measurements");
+        if (measurements != null) {
+            m.put("measurements", measurements);
+        }
+        Object dashboard = b.raw().get("dashboard");
+        if (dashboard != null) {
+            m.put("dashboard", dashboard);
+        }
         return m;
     }
 }

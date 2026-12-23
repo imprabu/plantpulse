@@ -18,6 +18,7 @@ export type SessionInfo = {
   email: string;
   bundleType?: string;
   bundleVersion?: number;
+  accountId?: string;
 };
 
 export interface Ctx {

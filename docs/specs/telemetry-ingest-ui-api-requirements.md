@@ -16,7 +16,7 @@ Ingest `main` already accepts numeric query ids and returns PlantPulse ids on la
 
 CORS is not required when the console calls `/accounts/**` and `/v1/**` on the same origin. CORS is required when those calls go to different origins. See [section 5.5](#55-cors-for-plantpulse-and-ingest-routes).
 
-This spec does not implement UI wiring, cookie-flag changes, CORS filters, or ingest identifier changes.
+Cookie-flag changes, CORS filters, and ingest identifier storage remain outside this console wiring.
 
 ---
 
@@ -75,7 +75,7 @@ Privilege gate for every measurement read: `measurement.read`. Users with `group
 
 ### 2.1 Measurements (`/_console/measurements`)
 
-Current UI: group and device pickers from the session registry. No charts. Placeholder copy until ingest `/v1` is wired. See [`frontend/src/routes/_console.measurements.tsx`](../../frontend/src/routes/_console.measurements.tsx).
+Current UI: group and device pickers, latest values, series chart, and summary counts from ingest `/v1`. See [`frontend/src/routes/_console.measurements.tsx`](../../frontend/src/routes/_console.measurements.tsx).
 
 Required display:
 
@@ -108,7 +108,7 @@ Metric keys in ingest responses are **ingest columns** (`cod`, `ph`), not raw de
 
 ### 2.2 Dashboard (`/_console/dashboard`)
 
-Current UI: registry device counts. `mapDevice` sets `lastSeenMin: 0` and copies registry `status` into the telemetry health field. Spotlight charts are deferred. See [`frontend/src/routes/_console.dashboard.tsx`](../../frontend/src/routes/_console.dashboard.tsx) and [`frontend/src/lib/api/mappers.ts`](../../frontend/src/lib/api/mappers.ts).
+Current UI: Active / Stale / Offline tiles, latest readings, and group last-seen come from ingest. `mapDevice` still sets registry `lastSeenMin: 0`; the dashboard overlays ingest last-seen instead of using that field. See [`frontend/src/routes/_console.dashboard.tsx`](../../frontend/src/routes/_console.dashboard.tsx).
 
 Required display:
 
@@ -263,7 +263,7 @@ Response: JSON array of latest rows.
 
 Empty result: `[]` with HTTP 200. Do not 404 when the device exists in PlantPulse but has never reported.
 
-Ingest `main` already returns `accountId`, `groupId`, `deviceId`, `timestamp`, `metrics`, and `stringAttributes`. Console client today: `fetchLatestMeasurements` in `telemetryClient.ts`. No route imports it yet. The client does not pass `token`.
+Ingest `main` already returns `accountId`, `groupId`, `deviceId`, `timestamp`, `metrics`, and `stringAttributes`. The measurements page and dashboard latest widget call `fetchLatestMeasurements` with the session Bearer token.
 
 ### 4.3 `GET /v1/measurements/series`
 
@@ -322,11 +322,11 @@ Response:
 
 `latest` uses the same row shape as `/latest`. Empty group: `deviceCount: 0`, `metricCount: 0`, `latest: []`.
 
-Ingest `main` exposes `/summary`. The console client already defines `fetchMeasurementSummary`. No route imports it yet.
+Ingest `main` exposes `/summary`. The measurements page calls `fetchMeasurementSummary` for device and metric counts.
 
 ### 4.5 `GET /v1/status/last-seen`
 
-Required for dashboard health. Ingest `main` exposes this route. `telemetryClient.ts` does not call it yet.
+Required for dashboard health. Ingest `main` exposes this route. The dashboard calls `fetchLastSeen`.
 
 Query: `accountId`, `groupCodes` (comma-separated). Optional `groupId` when a single group is selected.
 
@@ -413,7 +413,7 @@ Every console `fetch` to PlantPulse or ingest:
 3. `Accept: application/json` and `x-request-source: web`.
 4. Tenant guard: if the page host has an account subdomain, it must match the request’s `accountDomain`.
 
-The measurements client must pass the same `{ token, accountDomain }` context as `plantpulseClient`. `telemetryClient.ts` currently calls `apiRequest` with no token, so ingest would rely on the cookie alone. Cookie-only can work on the same-origin Vite proxy. Bearer must still be sent so a missing cookie (or a cross-origin ingest URL) does not drop auth, matching PlantPulse console calls.
+The measurements client passes the same `{ token, accountDomain }` context as `plantpulseClient`. Ingest calls send Bearer when `pp_jwt` is present, and cookies because `fetch` uses `credentials: "include"`.
 
 JavaScript cannot copy `hrsession` into a header. Cookie passing is entirely the browser’s `credentials: "include"` behavior plus cookie attributes.
 
@@ -568,9 +568,9 @@ Console measurement load order:
 | User session cookie | Issues `hrsession` | Reads Bearer or `hrsession` | `credentials: "include"`; JWT also in `pp_jwt` | Ingest calls send Bearer **and** cookies |
 | Numeric `Long` ids | `Long` table PKs | Public queries accept numeric ids; Postgres on `main` still stores admission UUIDs until V4 | Client sends numeric `accountId`, `groupId` | Query and store PlantPulse `Long` ids |
 | Group vocabulary | `groupId` / `groupCode` / `groupScope` | Group fields; missing scope fails closed | Client uses `groupId` / `groupCode` | Keep group fields; fail closed |
-| Latest / series | No timeseries APIs | `/latest` and `/series` exist; series returns `table` + `points` | Client defined, unused | Wire UI |
-| Summary | — | `/summary` exists | Client defined, unused | Wire UI |
-| Last-seen health | Registry status only | `/v1/status/last-seen` exists | `lastSeenMin: 0` | Wire dashboard to last-seen |
+| Latest / series | No timeseries APIs | `/latest` and `/series` exist; series returns `table` + `points` | Measurements page loads latest and series with Bearer | Wire UI |
+| Summary | — | `/summary` exists | Measurements page shows device and metric counts | Wire UI |
+| Last-seen health | Registry status only | `/v1/status/last-seen` exists | Dashboard tiles and group last-seen use ingest health | Wire dashboard to last-seen |
 | Profile catalog | IO maps and templates live | Profile routes exist | Device sheet loads PlantPulse IO maps | PlantPulse IO maps sufficient; ingest catalog optional |
 | Channel Host | API `:3000` | Default suffix `.localhost:3000` | Vite sets PlantPulse Host on `/accounts` only | Keep Channel Host on PlantPulse |
 | Cookie Secure / SameSite / Domain | Sign-in `Secure=false`; SameSite and Domain unset | N/A | Same-origin proxy | Phase B hardening; same-origin or shared Domain in production |
@@ -581,7 +581,7 @@ Console measurement load order:
 
 ## 9. Acceptance checks
 
-These checks apply when the UI and ingest contracts are wired. They are not executed by this document change.
+These checks apply to the wired console measurement display.
 
 1. Signed-in browser loads `/v1/measurements/latest` and `/series` with **cookie only** (no Authorization header) on the same-origin console.
 2. The same calls succeed with **Bearer only** (cookie omitted) when ingest is reached with `credentials` still included.
@@ -602,7 +602,7 @@ These checks apply when the UI and ingest contracts are wired. They are not exec
 
 ## 10. Out of scope
 
-- Implementing the measurements UI, passing the JWT from `telemetryClient`, adding CORS filters, or changing ingest storage identifiers.
+- Adding CORS filters or changing ingest storage identifiers.
 - Report generation APIs and the PCB / custom REST delivery ledger, except as named follow-on endpoints.
 - Changing PlantPulse cookie flags in code. Current flags are recorded here; production hardening remains Phase B in [PLANTPULSE.md](../PLANTPULSE.md).
 - Device ingest (`POST /v1/telemetry/submit`, MQTT) and Channel S2S API design beyond what measurement auth requires.

@@ -314,6 +314,16 @@ export const plantpulse = {
     );
   },
 
+  listDeviceTypeIoTemplates(deviceType: string, ctx?: ClientCtx) {
+    return apiRequest<DeviceIoMappingDto[]>(
+      `/accounts/device-types/${encodeURIComponent(deviceType)}/io-templates`,
+      {
+        method: "GET",
+        ...ctxHeaders(ctx),
+      },
+    );
+  },
+
   replaceDeviceIoMappings(
     deviceId: string | number,
     mappings: DeviceIoMappingDto[],
