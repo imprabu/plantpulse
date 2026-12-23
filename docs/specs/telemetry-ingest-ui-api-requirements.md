@@ -14,7 +14,7 @@ The required console contract uses PlantPulse identifiers: numeric `Long` `accou
 
 Ingest `main` already accepts numeric query ids and returns PlantPulse ids on latest/series/summary. Stored columns on ingest `main` are still admission UUIDs until Flyway `V4__registry_bigint_ids.sql` lands. That storage gap is listed in [section 8](#8-gap-matrix).
 
-CORS is not required when the console calls `/accounts/**` and `/v1/**` on the same origin. CORS is required when those calls go to different origins. See [section 5.7](#57-cors-for-plantpulse-and-ingest-routes).
+CORS is not required when the console calls `/accounts/**` and `/v1/**` on the same origin. CORS is required when those calls go to different origins. See [section 5.5](#55-cors-for-plantpulse-and-ingest-routes).
 
 This spec does not implement UI wiring, cookie-flag changes, CORS filters, or ingest identifier changes.
 
@@ -453,7 +453,7 @@ PlantPulse currently has no CORS configuration in-repo; same-origin or reverse-p
 
 CSRF is disabled on PlantPulse. Cookie-authenticated ingest GETs still need SameSite protection once cookies are sent cross-site. Measurement queries are GET and must not change state.
 
-### 5.7 CORS for PlantPulse and ingest routes
+### 5.5 CORS for PlantPulse and ingest routes
 
 Calling different **paths** is not CORS. `/accounts/session` and `/v1/measurements/latest` on the same origin are same-origin requests. The browser applies CORS only when scheme, host, or port differs.
 
@@ -481,7 +481,7 @@ Current state: PlantPulse has no CORS configuration in this repo. Ingest has no 
 
 Cookie note: a host-only `hrsession` cookie is not sent to a different API host. Cross-origin cookie auth also needs a shared parent `Domain` (or the reverse-proxy same-origin path). Bearer auth can work cross-origin when CORS allows `Authorization`, but the console still sends `credentials: "include"`, so the API must allow credentials.
 
-### 5.5 401, logout, and session expiry
+### 5.6 401, logout, and session expiry
 
 | Event | Required behavior |
 |-------|-------------------|
@@ -494,7 +494,7 @@ Cookie note: a host-only `hrsession` cookie is not sent to a different API host.
 
 Logout currently clears the cookie with `Secure=true` even when sign-in set `Secure=false`. Browsers may keep the original cookie if attributes do not match. Production cookie hardening (Phase B in [PLANTPULSE.md](../PLANTPULSE.md)) must issue and clear `hrsession` with the same `Secure`, `SameSite`, `Path`, and `Domain`.
 
-### 5.6 What ingest must not do
+### 5.7 What ingest must not do
 
 - Must not set or refresh `hrsession`. Only PlantPulse issues the parent session cookie.
 - Must not accept a Channel JWT as a user credential on `/v1/measurements/**`.
