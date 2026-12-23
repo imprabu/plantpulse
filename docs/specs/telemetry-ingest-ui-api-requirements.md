@@ -10,9 +10,13 @@
 
 This document specifies the APIs the PlantPulse console must call to display measurements end to end. PlantPulse remains the parent service. Telemetry-ingest serves timeseries. The browser never talks to PlantPulse Channel (`/channel/**`).
 
-The required console contract uses PlantPulse identifiers: numeric `accountId`, `groupId` or `groupCode`, and `deviceId` or `deviceCode`. Current ingest `main` still speaks UUID `accountId` / `siteId` / `deviceId` and `siteCode`. That gap is listed in [section 8](#8-gap-matrix). Ingest must close it before the measurements UI can load live data.
+The required console contract uses PlantPulse identifiers: numeric `Long` `accountId`, `groupId` or `groupCode`, and `deviceId` or `deviceCode`. PlantPulse table primary keys are `Long`. Ingest stores telemetry in Postgres database `plantpulse_telemetry` and, on the Long-id ingest change, stores those same `Long` primary keys in `account_id`, `group_id`, and `device_id`. Public query APIs must not require UUIDs.
 
-This spec does not implement UI wiring, cookie-flag changes, or ingest identifier changes.
+Ingest `main` already accepts numeric query ids and returns PlantPulse ids on latest/series/summary. Stored columns on ingest `main` are still admission UUIDs until Flyway `V4__registry_bigint_ids.sql` lands. That storage gap is listed in [section 8](#8-gap-matrix).
+
+CORS is not required when the console calls `/accounts/**` and `/v1/**` on the same origin. CORS is required when those calls go to different origins. See [section 5.7](#57-cors-for-plantpulse-and-ingest-routes).
+
+This spec does not implement UI wiring, cookie-flag changes, CORS filters, or ingest identifier changes.
 
 ---
 
@@ -40,7 +44,7 @@ Rules:
 - Browser calls PlantPulse people APIs and ingest query APIs only.
 - Browser never calls `/channel/**`. Channel JWT is service-to-service.
 - PlantPulse does not proxy `/v1` and does not store timeseries.
-- Each service owns its database. Cross-service reads go through Channel HTTP.
+- Each service owns its database. PlantPulse uses `plantpulse_accounts`. Ingest stores metrics in Postgres `plantpulse_telemetry`. Cross-service reads go through Channel HTTP.
 - `POST /v1/telemetry/submit` is a device API. The console does not call it to display measurements.
 - Device registry lifecycle (`ACTIVE` / `ARCHIVED`) is not telemetry health (`ACTIVE` / `STALE` / `OFFLINE`).
 
@@ -50,9 +54,12 @@ Local topology:
 Console  http://{accountDomain}.localhost:5173
   ├── /accounts/**  → PlantPulse  http://127.0.0.1:3000
   └── /v1/**        → ingest      http://127.0.0.1:3001   (Vite proxy default)
+                                  ingest compose publishes :8082
                               │
                               └── Channel JWT → PlantPulse /channel/**
 ```
+
+Local Vite keeps both API families on the console origin, so the browser does not send a CORS preflight. Direct calls to `:3000` or `:8082` from `:5173` are cross-origin and need CORS.
 
 ---
 
@@ -196,7 +203,7 @@ Bundle metric object (from YAML, served on the bundle payload):
 
 Query filters the console already uses: devices `?groupCode=`. Archived groups and devices stay out of the default measurement pickers.
 
-PlantPulse group and device numeric ids are **not** UUIDs. Ingest query APIs must accept these numeric ids (as decimal strings or numbers) and resolve them internally.
+PlantPulse account, group, and device identities are `Long` table primary keys, not UUIDs. Ingest query APIs must accept these numeric ids (as decimal strings or JSON numbers). Codes (`groupCode`, `deviceCode`) remain valid lookup keys. Ingest resolves codes through Channel to the same `Long` primary keys and queries Postgres with those keys.
 
 ---
 
@@ -212,13 +219,17 @@ Required query identifiers:
 
 | Param | Required | Notes |
 |-------|----------|-------|
-| `accountId` | Yes | PlantPulse numeric account id |
-| `groupId` or `groupCode` | At least one | Numeric group id and/or group code |
-| `deviceId` or `deviceCode` | No | When omitted, return group-scoped rows |
+| `accountId` | Yes | PlantPulse `Long` account primary key |
+| `groupId` or `groupCode` | At least one | PlantPulse `Long` group primary key and/or group code |
+| `deviceId` or `deviceCode` | No | PlantPulse `Long` device primary key and/or device code. When omitted, return group-scoped rows |
 
-Ingest resolves those values to the admission UUIDs stored in ClickHouse. Public responses return PlantPulse identifiers (`accountId`, `groupId`, `deviceId`) as strings the console can join to registry rows. UUID-only query params (`siteId`) are not a valid console contract.
+Required storage contract: Postgres `plantpulse_telemetry` columns `account_id`, `group_id`, and `device_id` are `BIGINT` and hold the PlantPulse primary keys. Ingest must not invent a second identity for those rows. UUID query params (`siteId`) are not a valid console contract.
 
-Current ingest `main` requires UUID `accountId`, UUID `siteId`, optional UUID `deviceId`, optional `siteCode`. The console client [`frontend/src/lib/api/telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts) already sends `accountId`, `groupId`, optional `deviceId`, optional `groupCode`. Ingest must accept the console client shape.
+Public responses return PlantPulse identifiers (`accountId`, `groupId`, `deviceId`) as decimal strings the console can join to registry rows.
+
+Ingest `main` already accepts `accountId`, `groupId` / `groupCode`, and `deviceId` / `deviceCode`, and latest/series/summary responses already return those PlantPulse ids. Stored columns on ingest `main` remain admission UUIDs until the Long-id migration. The required contract for this console is `Long` ids in both the query API and Postgres.
+
+The console client [`frontend/src/lib/api/telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts) already sends `accountId`, `groupId`, optional `deviceId`, optional `groupCode`.
 
 ### 4.2 `GET /v1/measurements/latest`
 
@@ -243,18 +254,16 @@ Response: JSON array of latest rows.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `accountId` | string | PlantPulse numeric id |
-| `groupId` | string | PlantPulse numeric group id |
-| `deviceId` | string | PlantPulse numeric device id |
+| `accountId` | string | PlantPulse `Long` account id, decimal |
+| `groupId` | string | PlantPulse `Long` group id, decimal |
+| `deviceId` | string | PlantPulse `Long` device id, decimal |
 | `timestamp` | string | ISO-8601 instant, UTC |
 | `metrics` | object | Map of ingest column → number |
 | `stringAttributes` | object | Optional string tags |
 
 Empty result: `[]` with HTTP 200. Do not 404 when the device exists in PlantPulse but has never reported.
 
-Current ingest `main` returns UUID `accountId`, `siteId`, `deviceId`. That shape is non-compliant with this console contract.
-
-Console client today: `fetchLatestMeasurements` in `telemetryClient.ts`. No route imports it yet. The client does not pass `token`.
+Ingest `main` already returns `accountId`, `groupId`, `deviceId`, `timestamp`, `metrics`, and `stringAttributes`. Console client today: `fetchLatestMeasurements` in `telemetryClient.ts`. No route imports it yet. The client does not pass `token`.
 
 ### 4.3 `GET /v1/measurements/series`
 
@@ -291,7 +300,7 @@ Grain selection (ingest defaults):
 
 `start` must be before `end`. Cap points at the ingest series limit (default 10_000). Empty series: HTTP 200 with `points: []`.
 
-Current ingest `main` returns `source`, `points`, and `aggregates` rather than `table` + `points`. The console client expects `table` and `points`. Ingest must emit the console shape, or the console client must be updated in the same change as the UI wiring. This spec requires the console shape in [`telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts): `table` plus `points[{ timestamp, deviceId?, metrics }]`.
+Ingest `main` returns `table`, `source`, `points`, and `aggregates`. The console client reads `table` and `points`. This spec requires that console shape in [`telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts): `table` plus `points[{ timestamp, deviceId?, metrics }]`. Aggregate min/avg/max stay available in `aggregates` when the source is `telemetry_5m` or `telemetry_1h`.
 
 Default window when the operator has not picked dates: `end = now`, `start = now - measurements.defaultRange`.
 
@@ -313,11 +322,11 @@ Response:
 
 `latest` uses the same row shape as `/latest`. Empty group: `deviceCount: 0`, `metricCount: 0`, `latest: []`.
 
-Current ingest `main` does not expose `/summary`. The console client already defines `fetchMeasurementSummary`.
+Ingest `main` exposes `/summary`. The console client already defines `fetchMeasurementSummary`. No route imports it yet.
 
 ### 4.5 `GET /v1/status/last-seen`
 
-Required for dashboard health. Not present on ingest `main` or in `telemetryClient.ts` today.
+Required for dashboard health. Ingest `main` exposes this route. `telemetryClient.ts` does not call it yet.
 
 Query: `accountId`, `groupCodes` (comma-separated). Optional `groupId` when a single group is selected.
 
@@ -350,7 +359,7 @@ Response: enabled mappings for that device: `parameter` / `deviceMetricParameter
 
 A device-type variant `GET /v1/profiles/{deviceType}` may return template mappings.
 
-Current ingest `main` does not expose profile catalog routes.
+Ingest `main` exposes both profile routes. PlantPulse IO maps remain the source of truth.
 
 ### 4.7 Errors
 
@@ -361,7 +370,7 @@ Ingest query errors today:
 | 400 | Bad query (invalid instant, `start` after `end`) | `{ "error": "<message>" }` |
 | 401 | Missing/invalid/expired user JWT or Channel session | `{ "error": "<message>" }` |
 | 403 | Missing `measurement.read`, group out of scope, unresolved group | `{ "error": "<message>" }` |
-| 503 | ClickHouse disabled or unavailable | `{ "error": "<message>" }` |
+| 503 | Postgres telemetry store disabled or unavailable | `{ "error": "<message>" }` |
 
 The console `apiRequest` helper reads `code` / `message` / `error`. Ingest may keep `{ "error": "..." }`. 401 on an authenticated ingest call must drive the same session-expired redirect as PlantPulse 401. 403 must not sign the user out.
 
@@ -418,11 +427,11 @@ On each `/v1` measurement query, ingest must:
 4. Resolve `groupCode` (from the query, or from `groupId` / device via Channel).
 5. Enforce `groupScope`: `ALL_GROUPS` may read any group in the account; `SELECTED` may read only listed ids/codes; null or missing scope is forbidden.
 6. Call Channel `POST /channel/accounts/authorize/check` with `privilegeCode=measurement.read` and `groupCode` / `groupId`. `siteCode` is not sent.
-7. Query ClickHouse only after those checks succeed.
+7. Query Postgres `plantpulse_telemetry` by the resolved `Long` account, group, and device ids only after those checks succeed.
 
-Channel session Host: PlantPulse tenant resolution uses Host. Local PlantPulse API is port **3000**. Ingest `QueryAuthProperties.sessionHostSuffix` currently defaults to `.localhost:8080`. That default is a defect: Channel session validation must use the PlantPulse host (`{accountDomain}.localhost:3000` locally).
+Channel session Host: PlantPulse tenant resolution uses Host. Local PlantPulse API is port **3000**. Ingest `QueryAuthProperties.sessionHostSuffix` on current ingest `main` defaults to `.localhost:3000`. Channel session validation must keep using the PlantPulse host.
 
-Current ingest `MeasurementAccessGuard` still reads `siteScope` and `siteCode`, and treats a null scope as allow-all. PlantPulse sessions send `groupScope` and omit `siteScope`. Until ingest fail-closes on `groupScope`, a `SELECTED` user can pass the scope check. That is a blocking auth gap for the measurement UI.
+Ingest `main` fail-closes when `groupScope` is missing or unrecognized, and authorize checks send `groupCode` / `groupId`.
 
 ### 5.4 Same-origin vs cross-origin cookie passing
 
@@ -443,6 +452,34 @@ Credentialed CORS requirements when origins differ:
 PlantPulse currently has no CORS configuration in-repo; same-origin or reverse-proxy is assumed. Ingest must document the same assumption or add an allow-list before a cross-origin console build.
 
 CSRF is disabled on PlantPulse. Cookie-authenticated ingest GETs still need SameSite protection once cookies are sent cross-site. Measurement queries are GET and must not change state.
+
+### 5.7 CORS for PlantPulse and ingest routes
+
+Calling different **paths** is not CORS. `/accounts/session` and `/v1/measurements/latest` on the same origin are same-origin requests. The browser applies CORS only when scheme, host, or port differs.
+
+| Console call pattern | CORS required? |
+|----------------------|----------------|
+| Page `http://acmeplant.localhost:5173`, fetch `/accounts/**` and `/v1/**` (Vite proxy or production reverse proxy on the same host) | No |
+| Page origin differs from PlantPulse (`VITE_PLANTPULSE_API_URL` absolute, or browser calls `:3000` directly) | Yes, on PlantPulse |
+| Page origin differs from ingest (`VITE_TELEMETRY_BASE_URL` absolute, or browser calls ingest `:8082` / `:3001` directly) | Yes, on ingest |
+| PlantPulse and ingest on two different API hosts, even if both differ from the console | Yes, on each API the browser calls |
+
+The measurement UI uses `fetch` with `credentials: "include"` and, when a token is present, `Authorization: Bearer`. Cross-origin measurement calls are therefore **credentialed CORS**.
+
+Required CORS behavior on PlantPulse and ingest whenever the console origin is not the API origin:
+
+- `Access-Control-Allow-Origin` is the exact console origin. Never `*`.
+- `Access-Control-Allow-Credentials: true`.
+- Allow methods `GET`, `POST`, `PATCH`, `PUT`, `DELETE`, and `OPTIONS` as used by that service. Measurement queries need `GET` and `OPTIONS`.
+- Allow request headers `Authorization`, `Content-Type`, `Accept`, and `x-request-source`.
+- `OPTIONS` preflight succeeds without a user JWT and without `hrsession`.
+- Expose only headers the console must read. Measurement JSON bodies do not need extra expose headers.
+- Allow-list every console origin that will call the API, including each tenant host such as `https://{accountDomain}.example`.
+- Do not treat a successful CORS response as authorization. Session, `measurement.read`, and `groupScope` checks still run.
+
+Current state: PlantPulse has no CORS configuration in this repo. Ingest has no CORS configuration. Local Vite avoids CORS by proxying both path prefixes. A production build that sets `VITE_PLANTPULSE_API_URL` or `VITE_TELEMETRY_BASE_URL` to another origin must add the credentialed CORS allow-list on that service, or put both APIs behind the console origin.
+
+Cookie note: a host-only `hrsession` cookie is not sent to a different API host. Cross-origin cookie auth also needs a shared parent `Domain` (or the reverse-proxy same-origin path). Bearer auth can work cross-origin when CORS allows `Authorization`, but the console still sends `credentials: "include"`, so the API must allow credentials.
 
 ### 5.5 401, logout, and session expiry
 
@@ -482,6 +519,7 @@ Local ports:
 | Console (Vite) | 5173 |
 | PlantPulse API | 3000 |
 | Telemetry-ingest (Vite proxy default) | 3001 |
+| Telemetry-ingest (compose publish) | 8082 |
 
 Vite `/accounts` proxy rewrites Host to `{tenant}.localhost:3000`. The `/v1` proxy does not rewrite tenant Host today. That is acceptable if ingest authenticates from the JWT and calls Channel with its own Host configuration.
 
@@ -528,15 +566,15 @@ Console measurement load order:
 | Need | PlantPulse parent | Ingest `main` | Console today | Required contract |
 |------|-------------------|---------------|---------------|-------------------|
 | User session cookie | Issues `hrsession` | Reads Bearer or `hrsession` | `credentials: "include"`; JWT also in `pp_jwt` | Ingest calls send Bearer **and** cookies |
-| Numeric `accountId` / `groupId` | Numeric ids | UUID `accountId` / `siteId` | Client sends numeric `accountId`, `groupId` | Ingest accepts PlantPulse ids |
-| Group vocabulary | `groupId` / `groupCode` / `groupScope` | `siteId` / `siteCode` / `siteScope` | Client uses `groupId` / `groupCode` | Ingest uses group fields; fail closed |
-| Latest / series | No timeseries APIs | `/latest` and `/series` exist | Client defined, unused | Wire UI; align response fields |
-| Summary | — | Missing | Client defined, unused | Add `GET /v1/measurements/summary` |
-| Last-seen health | Registry status only | Missing | `lastSeenMin: 0` | Add `GET /v1/status/last-seen` |
-| Profile catalog | IO maps and templates live | Missing | Device sheet loads PlantPulse IO maps | PlantPulse IO maps sufficient; ingest catalog optional |
-| Channel Host | API `:3000` | Default suffix `.localhost:8080` | Vite sets PlantPulse Host on `/accounts` only | Ingest Channel Host matches PlantPulse |
+| Numeric `Long` ids | `Long` table PKs | Public queries accept numeric ids; Postgres on `main` still stores admission UUIDs until V4 | Client sends numeric `accountId`, `groupId` | Query and store PlantPulse `Long` ids |
+| Group vocabulary | `groupId` / `groupCode` / `groupScope` | Group fields; missing scope fails closed | Client uses `groupId` / `groupCode` | Keep group fields; fail closed |
+| Latest / series | No timeseries APIs | `/latest` and `/series` exist; series returns `table` + `points` | Client defined, unused | Wire UI |
+| Summary | — | `/summary` exists | Client defined, unused | Wire UI |
+| Last-seen health | Registry status only | `/v1/status/last-seen` exists | `lastSeenMin: 0` | Wire dashboard to last-seen |
+| Profile catalog | IO maps and templates live | Profile routes exist | Device sheet loads PlantPulse IO maps | PlantPulse IO maps sufficient; ingest catalog optional |
+| Channel Host | API `:3000` | Default suffix `.localhost:3000` | Vite sets PlantPulse Host on `/accounts` only | Keep Channel Host on PlantPulse |
 | Cookie Secure / SameSite / Domain | Sign-in `Secure=false`; SameSite and Domain unset | N/A | Same-origin proxy | Phase B hardening; same-origin or shared Domain in production |
-| CORS | None in repo | Must allow credentials if cross-origin | Same-origin in local Vite | Reverse proxy or explicit CORS allow-list |
+| CORS | None in repo | None in repo | Same-origin in local Vite | Not required for same-origin `/accounts` + `/v1`. Required, credentialed, when either API is a different origin |
 | Reports / ledger | Integration metadata only | Follow-on | Placeholders | Out of scope for measurement display |
 
 ---
@@ -556,13 +594,15 @@ These checks apply when the UI and ingest contracts are wired. They are not exec
 9. Empty telemetry returns 200 and an empty UI state.
 10. Dashboard last-seen and Active/Stale/Offline come from ingest last-seen, not `lastSeenMin: 0` or registry lifecycle status.
 11. After `POST /accounts/logout`, the next ingest query returns 401.
-12. Cross-origin `VITE_TELEMETRY_BASE_URL` is not used unless cookie Domain/CORS (or a same-origin proxy) is in place.
+12. Cross-origin `VITE_TELEMETRY_BASE_URL` or `VITE_PLANTPULSE_API_URL` is not used unless that API returns credentialed CORS for the console origin, or a same-origin proxy is in place.
+13. Latest and series responses join to PlantPulse rows by decimal `Long` `accountId`, `groupId`, and `deviceId`.
+14. Same-origin console calls to `/accounts/**` and `/v1/**` succeed without CORS headers.
 
 ---
 
 ## 10. Out of scope
 
-- Implementing the measurements UI, passing the JWT from `telemetryClient`, or changing ingest query identifiers.
+- Implementing the measurements UI, passing the JWT from `telemetryClient`, adding CORS filters, or changing ingest storage identifiers.
 - Report generation APIs and the PCB / custom REST delivery ledger, except as named follow-on endpoints.
 - Changing PlantPulse cookie flags in code. Current flags are recorded here; production hardening remains Phase B in [PLANTPULSE.md](../PLANTPULSE.md).
 - Device ingest (`POST /v1/telemetry/submit`, MQTT) and Channel S2S API design beyond what measurement auth requires.
