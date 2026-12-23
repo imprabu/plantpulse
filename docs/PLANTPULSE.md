@@ -12,7 +12,8 @@
 
 Local run: `make setup` (macOS/Linux) or `make.bat setup` (Windows). Details: root [README.md](../README.md).
 API contract: [postman/PlantPulse-PhaseA.postman_collection.json](../postman/PlantPulse-PhaseA.postman_collection.json).  
-Tests: [scripts/TEST-BASELINE.md](../scripts/TEST-BASELINE.md).
+Tests: [scripts/TEST-BASELINE.md](../scripts/TEST-BASELINE.md).  
+Console measurement APIs (PlantPulse parent + ingest `/v1` + `hrsession` cookie): [specs/telemetry-ingest-ui-api-requirements.md](./specs/telemetry-ingest-ui-api-requirements.md).
 
 ---
 
@@ -317,3 +318,5 @@ Pilot profile: UV500 + TRB142 under plant-monitoring; MQTT topic shape uses tena
 ## 12. Phase B (later)
 
 Full product console polish and production cookie hardening; measurement explorer wired to ingest `/v1` with the same user JWT. PCB push ledger and connectors live in ingest, not PlantPulse.
+
+API requirements for that measurement explorer — PlantPulse parent calls, ingest `/v1` query contracts, and `hrsession` cookie passing — are in [specs/telemetry-ingest-ui-api-requirements.md](./specs/telemetry-ingest-ui-api-requirements.md).
