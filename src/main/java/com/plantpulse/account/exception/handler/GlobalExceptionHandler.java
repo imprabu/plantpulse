@@ -94,7 +94,7 @@ public class GlobalExceptionHandler {
         if (messageKey.contains("bulk.job.notfound")) {
             return HttpStatus.NOT_FOUND;
         }
-        if (messageKey.contains("signup.failed")) {
+        if (messageKey.contains("signup.failed") || messageKey.contains("signup.ingest.failed")) {
             return HttpStatus.INTERNAL_SERVER_ERROR;
         }
         return HttpStatus.BAD_REQUEST;

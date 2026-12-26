@@ -199,7 +199,7 @@ cmd_signup() {
 EOF
 )
   signup_resp=$(curl -sf -H "Content-Type: application/json" \
-    -d "$signup_body" "${BASE_URL}/accounts/signup") || die "Signup failed"
+    -d "$signup_body" "${BASE_URL}/accounts/signup") || die "Signup failed (PlantPulse API and telemetry ingest on MESSAGE_SERVICE_URL/:3001 must both be up)"
   domain=$(printf '%s' "$signup_resp" | sed -n 's/.*"domain"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
   [[ -n "$domain" ]] || die "Signup response missing domain: ${signup_resp}"
   ACCOUNT_DOMAIN="$domain"

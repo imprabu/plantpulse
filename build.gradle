@@ -406,7 +406,8 @@ tasks.register('bootRunWorker', org.springframework.boot.gradle.tasks.run.BootRu
         JOBRUNR_DASHBOARD_ENABLED: 'true',
         JOBRUNR_DASHBOARD_PORT: '8000',
         SERVER_PORT: '8081',
-        PLANTPULSE_ROLE: 'worker'
+        PLANTPULSE_ROLE: 'worker',
+        INGEST_ACCOUNT_BACKFILL: 'false'
     ]
     systemProperties = bootRunSystemProps
 

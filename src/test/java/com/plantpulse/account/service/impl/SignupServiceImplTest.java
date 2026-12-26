@@ -51,6 +51,7 @@ class SignupServiceImplTest {
     @Mock private NotificationService notificationService;
     @Mock private BundleRegistry bundleRegistry;
     @Mock private BundleSeedService bundleSeedService;
+    @Mock private com.plantpulse.account.client.TelemetryIngestClient telemetryIngestClient;
 
     @InjectMocks
     private SignupServiceImpl signupService;
@@ -123,7 +124,18 @@ class SignupServiceImplTest {
         assertThat(membership.getValue().getStatus()).isEqualTo(MembershipStatus.ACTIVE);
 
         verify(roleService).initializeDefaultRolesForAccount(42L);
+        verify(telemetryIngestClient).provisionAccount(account.getValue());
         verify(notificationService).sendSignupEmail("test@example.com", "John", "Doe", "activation-token", "testco");
+    }
+
+    @Test
+    void ingestProvisionFailureFailsSignup() throws Exception {
+        doThrow(new com.plantpulse.account.exception.TelemetryAccountProvisionException())
+                .when(telemetryIngestClient).provisionAccount(any(Account.class));
+
+        assertThatThrownBy(() -> signupService.signup(request))
+                .isInstanceOf(com.plantpulse.account.exception.TelemetryAccountProvisionException.class);
+        verify(notificationService, never()).sendSignupEmail(anyString(), anyString(), anyString(), anyString(), anyString());
     }
 
     @Test
