@@ -24,7 +24,7 @@ Host: `http://localplant.localhost:3000` (also added to `/etc/hosts` or Windows 
 |--------|---------|
 | `make setup` / `make.bat setup` | Full local bootstrap |
 | `make start` / `stop` | API `:3000` + worker `:8081` |
-| `make signup` | Idempotent signup + activate + hosts |
+| `make signup` | Idempotent signup + activate + hosts. Telemetry ingest must be up (`MESSAGE_SERVICE_URL`, default `http://127.0.0.1:3001`) so signup can create the ingest account. |
 | `make frontend` | Vite console on `:5173` |
 
 Overrides: `ACCOUNT_DOMAIN=myco ACCOUNT_EMAIL=me@myco.test make setup`

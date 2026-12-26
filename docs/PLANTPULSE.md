@@ -22,7 +22,7 @@ PlantPulse is the **identity, tenancy, group/device registry, IO mapping, bundle
 
 | Concern | PlantPulse | plantpulse-telemetry-ingest |
 |---------|------------|------------------------------|
-| Signup, session, roles, privileges, `bundle_type` | SoT | Channel authorize / bundle read |
+| Signup, session, roles, privileges, `bundle_type` | SoT | Channel authorize / bundle read; ingest `accounts` row created synchronously on signup |
 | Groups + membership group scope | SoT | Read via Channel (no local master) |
 | Devices + `device_type` | SoT | Read via Channel |
 | IO → `internal_key` → `ingest_column` | SoT | Apply at decode |
@@ -30,7 +30,7 @@ PlantPulse is the **identity, tenancy, group/device registry, IO mapping, bundle
 | Integration config (CUSTOM_REST / PCB_ODAMS), halt/resume | SoT | Push runtime after ingest |
 | Console UI | Vite `frontend/` against live APIs | Measurement queries `/v1` (when connected) |
 
-**Rules:** each service owns its DB; cross-service state via **Channel HTTP** only; browser never calls `/channel/**`; **no Kafka** between services (`app.kafka.enabled=false` by default).
+**Rules:** each service owns its DB; cross-service state via **Channel HTTP** only; browser never calls `/channel/**` or ingest `/internal/**`; **no Kafka** between services (`app.kafka.enabled=false` by default). Signup provisions the ingest tenant with a synchronous PlantPulse → ingest HTTP call.
 
 ```text
 Console (Vite frontend/)
@@ -38,6 +38,9 @@ Console (Vite frontend/)
   └── user JWT / hrsession → telemetry-ingest /v1/**   (metrics only)
                                   │
                                   └── Channel JWT S2S → PlantPulse /channel/**
+
+PlantPulse signup / startup backfill
+  └── S2S Bearer → telemetry-ingest POST /internal/accounts   (Long accountId)
 ```
 
 Hierarchy SoT:
@@ -219,7 +222,7 @@ People paths also aliased under `/api/accounts/**`. Channel paths under `/channe
 
 | Method | Path |
 |--------|------|
-| POST | `/accounts/signup` (`bundleType` required) |
+| POST | `/accounts/signup` (`bundleType` required). After the PlantPulse account is saved, PlantPulse synchronously `POST`s ingest `/internal/accounts` with the `Long` `accountId`. Signup fails if ingest does not accept the account. |
 | POST | `/accounts/activate?token=` |
 | POST | `/accounts/signin` |
 | GET/POST | `/accounts/session` |
@@ -256,6 +259,12 @@ People paths also aliased under `/api/accounts/**`. Channel paths under `/channe
 | POST/GET | `/channel/accounts/session` |
 | POST | `/channel/accounts/authorize/check` (`groupId` / `groupCode` optional) |
 | GET | `/channel/accounts/info`, groups, devices, io-mappings, templates, integrations, bundle |
+
+### Telemetry ingest provisioning (S2S)
+
+| Method | Path |
+|--------|------|
+| POST | ingest `/internal/accounts` — PlantPulse only. Body `accountId` (`Long`), `domain`, `status`, `plan`, `bundleType`. Auth `Authorization: Bearer ${PLANTPULSE_INGEST_S2S_TOKEN}`. Idempotent upsert. Local default base URL `MESSAGE_SERVICE_URL=http://127.0.0.1:3001`. |
 
 OpenAPI: `/swagger-ui.html`, `/v3/api-docs`.
 

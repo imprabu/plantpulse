@@ -85,6 +85,9 @@ public class SignupServiceImpl implements SignupService {
     @Autowired
     private com.plantpulse.account.bundle.BundleSeedService bundleSeedService;
 
+    @Autowired
+    private com.plantpulse.account.client.TelemetryIngestClient telemetryIngestClient;
+
     @Value("${signup.common.email.providers:gmail.com,yahoo.com,outlook.com,yandex.com,rediff.com,zoho.com}")
     private String commonEmailProvidersConfig;
 
@@ -222,6 +225,8 @@ public class SignupServiceImpl implements SignupService {
             membership.setStatus(MembershipStatus.ACTIVE);
             membershipRepository.save(membership);
             logger.debug("✅ [SIGNUP] ACCOUNT_ADMIN membership created. Membership ID: {}", membership.getId());
+
+            telemetryIngestClient.provisionAccount(account);
             
             // Generate activation token and send welcome email with activation link
             try {
@@ -260,6 +265,9 @@ public class SignupServiceImpl implements SignupService {
             }
             
             return domain;
+        } catch (com.plantpulse.account.exception.TelemetryAccountProvisionException ex) {
+            logger.error("Telemetry ingest account provision failed during signup: {}", ex.getMessage(), ex);
+            throw ex;
         } catch (DataAccessException ex) {
             logger.error("Data access error during signup: {}", ex.getMessage(), ex);
             throw new AccountCreationException();
