@@ -17,12 +17,12 @@
 | Devices | `TRB142-01` (GATEWAY), `UV500-01` (HORIBA_STP) — numeric ids |
 | Integrations | Partner REST + CPCB ODAMS — numeric ids |
 
-Site/device/integration primary keys are **bigint identity** (auto-generated). Capture them from API list responses or DB after seed — do not hardcode UUIDs.
+Site/device/integration primary keys are **bigint identity** (auto-generated). Capture them from API list responses or DB after seed.
 
 Owner membership: `ACCOUNT_ADMIN` / `ALL_SITES`.  
 Admin membership: `ADMIN` / `SELECTED` → `PLANT-01`.
 
-## Local DB reset (after UUID→bigint schema change)
+## Local DB reset
 
 ```bash
 PGPASSWORD=plantpulse psql -h 127.0.0.1 -U plantpulse -d postgres -c \

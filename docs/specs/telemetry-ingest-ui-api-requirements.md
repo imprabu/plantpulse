@@ -10,9 +10,9 @@
 
 This document specifies the APIs the PlantPulse console must call to display measurements end to end. PlantPulse remains the parent service. Telemetry-ingest serves timeseries. The browser never talks to PlantPulse Channel (`/channel/**`).
 
-The required console contract uses PlantPulse identifiers: numeric `Long` `accountId`, `groupId` or `groupCode`, and `deviceId` or `deviceCode`. PlantPulse table primary keys are `Long`. Ingest stores telemetry in Postgres database `plantpulse_telemetry` and, on the Long-id ingest change, stores those same `Long` primary keys in `account_id`, `group_id`, and `device_id`. Public query APIs must not require UUIDs.
+The required console contract uses PlantPulse identifiers: numeric `Long` `accountId`, `groupId` or `groupCode`, and `deviceId` or `deviceCode`. PlantPulse table primary keys are `Long`. Ingest stores telemetry in Postgres database `plantpulse_telemetry` and stores those same `Long` primary keys in `account_id`, `group_id`, and `device_id` as `BIGINT`.
 
-Ingest `main` already accepts numeric query ids and returns PlantPulse ids on latest/series/summary. Stored columns on ingest `main` are still admission UUIDs until Flyway `V4__registry_bigint_ids.sql` lands. That storage gap is listed in [section 8](#8-gap-matrix).
+Ingest `main` accepts numeric query ids and returns PlantPulse ids on latest/series/summary. Public query APIs use those PlantPulse identifiers.
 
 CORS is not required when the console calls `/accounts/**` and `/v1/**` on the same origin. CORS is required when those calls go to different origins. See [section 5.5](#55-cors-for-plantpulse-and-ingest-routes).
 
@@ -203,7 +203,7 @@ Bundle metric object (from YAML, served on the bundle payload):
 
 Query filters the console already uses: devices `?groupCode=`. Archived groups and devices stay out of the default measurement pickers.
 
-PlantPulse account, group, and device identities are `Long` table primary keys, not UUIDs. Ingest query APIs must accept these numeric ids (as decimal strings or JSON numbers). Codes (`groupCode`, `deviceCode`) remain valid lookup keys. Ingest resolves codes through Channel to the same `Long` primary keys and queries Postgres with those keys.
+PlantPulse account, group, and device identities are `Long` table primary keys. Ingest query APIs must accept these numeric ids (as decimal strings or JSON numbers). Codes (`groupCode`, `deviceCode`) remain valid lookup keys. Ingest resolves codes through Channel to the same `Long` primary keys and queries Postgres with those keys.
 
 ---
 
@@ -223,11 +223,11 @@ Required query identifiers:
 | `groupId` or `groupCode` | At least one | PlantPulse `Long` group primary key and/or group code |
 | `deviceId` or `deviceCode` | No | PlantPulse `Long` device primary key and/or device code. When omitted, return group-scoped rows |
 
-Required storage contract: Postgres `plantpulse_telemetry` columns `account_id`, `group_id`, and `device_id` are `BIGINT` and hold the PlantPulse primary keys. Ingest must not invent a second identity for those rows. UUID query params (`siteId`) are not a valid console contract.
+Required storage contract: Postgres `plantpulse_telemetry` columns `account_id`, `group_id`, and `device_id` are `BIGINT` and hold the PlantPulse primary keys. Ingest must not invent a second identity for those rows. Console queries use `accountId`, `groupId` / `groupCode`, and `deviceId` / `deviceCode`.
 
 Public responses return PlantPulse identifiers (`accountId`, `groupId`, `deviceId`) as decimal strings the console can join to registry rows.
 
-Ingest `main` already accepts `accountId`, `groupId` / `groupCode`, and `deviceId` / `deviceCode`, and latest/series/summary responses already return those PlantPulse ids. Stored columns on ingest `main` remain admission UUIDs until the Long-id migration. The required contract for this console is `Long` ids in both the query API and Postgres.
+Ingest `main` accepts `accountId`, `groupId` / `groupCode`, and `deviceId` / `deviceCode`, and latest/series/summary responses return those PlantPulse ids. Stored columns are `BIGINT` and hold the same PlantPulse primary keys. The required contract for this console is `Long` ids in both the query API and Postgres.
 
 The console client [`frontend/src/lib/api/telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts) already sends `accountId`, `groupId`, optional `deviceId`, optional `groupCode`.
 
@@ -566,7 +566,7 @@ Console measurement load order:
 | Need | PlantPulse parent | Ingest `main` | Console today | Required contract |
 |------|-------------------|---------------|---------------|-------------------|
 | User session cookie | Issues `hrsession` | Reads Bearer or `hrsession` | `credentials: "include"`; JWT also in `pp_jwt` | Ingest calls send Bearer **and** cookies |
-| Numeric `Long` ids | `Long` table PKs | Public queries accept numeric ids; Postgres on `main` still stores admission UUIDs until V4 | Client sends numeric `accountId`, `groupId` | Query and store PlantPulse `Long` ids |
+| Numeric `Long` ids | `Long` table PKs | Public queries accept numeric ids; Postgres stores PlantPulse `BIGINT` keys | Client sends numeric `accountId`, `groupId` | Query and store PlantPulse `Long` ids |
 | Group vocabulary | `groupId` / `groupCode` / `groupScope` | Group fields; missing scope fails closed | Client uses `groupId` / `groupCode` | Keep group fields; fail closed |
 | Latest / series | No timeseries APIs | `/latest` and `/series` exist; series returns `table` + `points` | Measurements page loads latest and series with Bearer | Wire UI |
 | Summary | — | `/summary` exists | Measurements page shows device and metric counts | Wire UI |
