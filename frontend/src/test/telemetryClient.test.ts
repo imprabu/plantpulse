@@ -21,14 +21,14 @@ describe("telemetryClient auth", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await fetchLatestMeasurements(
-      { accountId: "1", groupId: "3", deviceId: "12", groupCode: "PLANT-01" },
+      { groupId: "3", deviceId: "12", groupCode: "PLANT-01" },
       { token: "user-jwt", accountDomain: "acmeplant" },
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/v1/measurements/latest?");
-    expect(url).toContain("accountId=1");
+    expect(url).not.toContain("accountId=");
     expect(url).toContain("groupId=3");
     expect(init.credentials).toBe("include");
     expect((init.headers as Record<string, string>)["Authorization"]).toBe(
@@ -50,7 +50,6 @@ describe("telemetryClient auth", () => {
 
     await fetchMeasurementSeries(
       {
-        accountId: "1",
         groupId: "3",
         start: "2026-12-22T00:00:00Z",
         end: "2026-12-23T00:00:00Z",
@@ -59,17 +58,20 @@ describe("telemetryClient auth", () => {
       { token: "series-jwt" },
     );
     await fetchLastSeen(
-      { accountId: "1", groupCodes: ["PLANT-01", "PLANT-02"] },
+      { groupCodes: ["PLANT-01", "PLANT-02"] },
       { token: "health-jwt" },
     );
 
+    const seriesUrl = fetchMock.mock.calls[0]![0] as string;
     const seriesInit = fetchMock.mock.calls[0]![1] as RequestInit;
     const lastSeenUrl = fetchMock.mock.calls[1]![0] as string;
     const lastSeenInit = fetchMock.mock.calls[1]![1] as RequestInit;
+    expect(seriesUrl).not.toContain("accountId=");
     expect(
       (seriesInit.headers as Record<string, string>)["Authorization"],
     ).toBe("Bearer series-jwt");
     expect(lastSeenUrl).toContain("/v1/status/last-seen?");
+    expect(lastSeenUrl).not.toContain("accountId=");
     expect(lastSeenUrl).toContain("groupCodes=PLANT-01%2CPLANT-02");
     expect(
       (lastSeenInit.headers as Record<string, string>)["Authorization"],

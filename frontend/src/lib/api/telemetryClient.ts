@@ -41,7 +41,6 @@ export type LastSeenResponse = {
 };
 
 export type MeasurementQuery = {
-  accountId: string;
   groupId: string;
   deviceId?: string;
   groupCode?: string;
@@ -66,7 +65,6 @@ function ctxOpts(ctx?: ClientCtx) {
 
 function measurementParams(params: MeasurementQuery): URLSearchParams {
   const qs = new URLSearchParams({
-    accountId: params.accountId,
     groupId: params.groupId,
   });
   if (params.deviceId) qs.set("deviceId", params.deviceId);
@@ -118,14 +116,12 @@ export async function fetchMeasurementSummary(
 
 export async function fetchLastSeen(
   params: {
-    accountId: string;
     groupCodes: string[];
     groupId?: string;
   },
   ctx?: ClientCtx,
 ): Promise<LastSeenResponse> {
   const qs = new URLSearchParams({
-    accountId: params.accountId,
     groupCodes: params.groupCodes.join(","),
   });
   if (params.groupId) qs.set("groupId", params.groupId);

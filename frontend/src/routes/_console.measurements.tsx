@@ -168,7 +168,6 @@ function Measurements() {
     let cancelled = false;
     const window = seriesWindow(bundle);
     const query = {
-      accountId: session.accountId,
       groupId: selectedSite.id,
       groupCode: selectedSite.code,
       deviceId: dev.id,

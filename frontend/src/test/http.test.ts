@@ -44,11 +44,11 @@ describe("apiRequest tenancy", () => {
       .fn()
       .mockResolvedValue(new Response("[]", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    await apiRequest("/v1/measurements/latest?accountId=1&groupId=3", {
+    await apiRequest("/v1/measurements/latest?groupId=3", {
       token: "user-jwt",
     });
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      "/v1/measurements/latest?accountId=1&groupId=3",
+      "/v1/measurements/latest?groupId=3",
     );
   });
 
