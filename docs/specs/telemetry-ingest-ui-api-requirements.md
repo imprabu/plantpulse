@@ -10,7 +10,7 @@
 
 This document specifies the APIs the PlantPulse console must call to display measurements end to end. PlantPulse remains the parent service. Telemetry-ingest serves timeseries. The browser never talks to PlantPulse Channel (`/channel/**`).
 
-The required console contract uses PlantPulse identifiers: numeric `Long` `accountId`, `groupId` or `groupCode`, and `deviceId` or `deviceCode`. PlantPulse table primary keys are `Long`. Ingest stores telemetry in Postgres database `plantpulse_telemetry` and stores those same `Long` primary keys in `account_id`, `group_id`, and `device_id` as `BIGINT`.
+The required console contract uses PlantPulse identifiers: numeric `Long` `groupId` or `groupCode`, and `deviceId` or `deviceCode`. The query account is the signed-in session account. PlantPulse table primary keys are `Long`. Ingest stores telemetry in Postgres database `plantpulse_telemetry` and stores those same `Long` primary keys in `account_id`, `group_id`, and `device_id` as `BIGINT`.
 
 Ingest `main` accepts numeric query ids and returns PlantPulse ids on latest/series/summary. Public query APIs use those PlantPulse identifiers.
 
@@ -211,7 +211,7 @@ PlantPulse account, group, and device identities are `Long` table primary keys. 
 
 Base URL: same origin (`/v1/...`) in local Vite, or `VITE_TELEMETRY_BASE_URL` when the console is built against an absolute ingest origin.
 
-Auth on every query below: PlantPulse user JWT via Bearer **or** `hrsession`. Privilege: `measurement.read`. Account on the query must match the session account.
+Auth on every query below: PlantPulse user JWT via Bearer **or** `hrsession`. Privilege: `measurement.read`. Ingest takes the account from the Channel session. A query `accountId` is optional; if present it must match the session account.
 
 ### 4.1 Identifier contract
 
@@ -219,23 +219,23 @@ Required query identifiers:
 
 | Param | Required | Notes |
 |-------|----------|-------|
-| `accountId` | Yes | PlantPulse `Long` account primary key |
 | `groupId` or `groupCode` | At least one | PlantPulse `Long` group primary key and/or group code |
 | `deviceId` or `deviceCode` | No | PlantPulse `Long` device primary key and/or device code. When omitted, return group-scoped rows |
+| `accountId` | No | Optional compatibility param. Account is the Channel session account. If sent, it must match that session account |
 
-Required storage contract: Postgres `plantpulse_telemetry` columns `account_id`, `group_id`, and `device_id` are `BIGINT` and hold the PlantPulse primary keys. Ingest must not invent a second identity for those rows. Console queries use `accountId`, `groupId` / `groupCode`, and `deviceId` / `deviceCode`.
+Required storage contract: Postgres `plantpulse_telemetry` columns `account_id`, `group_id`, and `device_id` are `BIGINT` and hold the PlantPulse primary keys. Ingest must not invent a second identity for those rows. Console queries use `groupId` / `groupCode` and `deviceId` / `deviceCode`. The account comes from the authenticated session.
 
 Public responses return PlantPulse identifiers (`accountId`, `groupId`, `deviceId`) as decimal strings the console can join to registry rows.
 
-Ingest `main` accepts `accountId`, `groupId` / `groupCode`, and `deviceId` / `deviceCode`, and latest/series/summary responses return those PlantPulse ids. Stored columns are `BIGINT` and hold the same PlantPulse primary keys. The required contract for this console is `Long` ids in both the query API and Postgres.
+Ingest `main` accepts `groupId` / `groupCode` and `deviceId` / `deviceCode` and takes the account from the Channel session. Latest/series/summary responses return those PlantPulse ids, including `accountId`. Stored columns are `BIGINT` and hold the same PlantPulse primary keys. The required contract for this console is `Long` ids in both the query API and Postgres.
 
-The console client [`frontend/src/lib/api/telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts) already sends `accountId`, `groupId`, optional `deviceId`, optional `groupCode`.
+The console client [`frontend/src/lib/api/telemetryClient.ts`](../../frontend/src/lib/api/telemetryClient.ts) sends `groupId`, optional `deviceId`, optional `groupCode`. It does not put `accountId` on the URL.
 
 ### 4.2 `GET /v1/measurements/latest`
 
 Latest point per device in scope.
 
-Query: `accountId`, `groupId` and/or `groupCode`, optional `deviceId` / `deviceCode`.
+Query: `groupId` and/or `groupCode`, optional `deviceId` / `deviceCode`.
 
 Response: JSON array of latest rows.
 
@@ -328,7 +328,7 @@ Ingest `main` exposes `/summary`. The measurements page calls `fetchMeasurementS
 
 Required for dashboard health. Ingest `main` exposes this route. The dashboard calls `fetchLastSeen`.
 
-Query: `accountId`, `groupCodes` (comma-separated). Optional `groupId` when a single group is selected.
+Query: `groupCodes` (comma-separated). Optional `groupId` when a single group is selected. Account comes from the session.
 
 Response:
 
@@ -423,7 +423,7 @@ On each `/v1` measurement query, ingest must:
 
 1. Extract the user JWT from Bearer or `hrsession`. Missing both → 401.
 2. Validate the session with PlantPulse Channel (`POST/GET /channel/accounts/session` or session validate), using the Channel JWT. The browser never performs this call.
-3. Confirm the query `accountId` matches the session account.
+3. Use the Channel session `accountId` as the query account. If the client still sends `accountId`, confirm it matches the session account.
 4. Resolve `groupCode` (from the query, or from `groupId` / device via Channel).
 5. Enforce `groupScope`: `ALL_GROUPS` may read any group in the account; `SELECTED` may read only listed ids/codes; null or missing scope is forbidden.
 6. Call Channel `POST /channel/accounts/authorize/check` with `privilegeCode=measurement.read` and `groupCode` / `groupId`. `siteCode` is not sent.
@@ -498,8 +498,9 @@ Logout currently clears the cookie with `Secure=true` even when sign-in set `Sec
 
 - Must not set or refresh `hrsession`. Only PlantPulse issues the parent session cookie.
 - Must not accept a Channel JWT as a user credential on `/v1/measurements/**`.
-- Must not trust `accountId` / `groupId` from the query without session and scope checks.
-- Must not return another account’s points when the query account differs from the session.
+- Must not query with a client-supplied `accountId` in place of the session account.
+- Must not trust `groupId` from the query without session and scope checks.
+- Must not return another account’s points. If a query `accountId` is present and differs from the session, deny the request.
 
 ---
 
@@ -555,7 +556,7 @@ Console measurement load order:
 1. Require signed-in session (`authToken` / `hrsession`).
 2. Load PlantPulse session, bundle, groups, devices.
 3. Hide measurement routes when `measurement.read` is absent.
-4. Call ingest latest, series, and last-seen with PlantPulse ids and the same credentials.
+4. Call ingest latest, series, and last-seen with PlantPulse group and device ids and the same credentials. Account is the session account.
 5. Join ingest `deviceId` / `groupId` to registry rows for names.
 6. Map `metrics` keys through IO `ingestColumn` and bundle labels.
 
@@ -566,7 +567,7 @@ Console measurement load order:
 | Need | PlantPulse parent | Ingest `main` | Console today | Required contract |
 |------|-------------------|---------------|---------------|-------------------|
 | User session cookie | Issues `hrsession` | Reads Bearer or `hrsession` | `credentials: "include"`; JWT also in `pp_jwt` | Ingest calls send Bearer **and** cookies |
-| Numeric `Long` ids | `Long` table PKs | Public queries accept numeric ids; Postgres stores PlantPulse `BIGINT` keys | Client sends numeric `accountId`, `groupId` | Query and store PlantPulse `Long` ids |
+| Numeric `Long` ids | `Long` table PKs | Public queries accept numeric ids; Postgres stores PlantPulse `BIGINT` keys | Client sends numeric `groupId`; account from session | Query and store PlantPulse `Long` ids |
 | Group vocabulary | `groupId` / `groupCode` / `groupScope` | Group fields; missing scope fails closed | Client uses `groupId` / `groupCode` | Keep group fields; fail closed |
 | Latest / series | No timeseries APIs | `/latest` and `/series` exist; series returns `table` + `points` | Measurements page loads latest and series with Bearer | Wire UI |
 | Summary | — | `/summary` exists | Measurements page shows device and metric counts | Wire UI |
@@ -588,7 +589,7 @@ These checks apply to the wired console measurement display.
 3. Calls with neither credential return 401; the console treats that as session expiry when a token had been present.
 4. A `SELECTED` user querying another group’s `groupId` / `groupCode` receives 403 and stays signed in.
 5. A session with missing `groupScope` is denied.
-6. Query `accountId` that does not match the session is denied.
+6. Console measurement URLs omit `accountId`. If a client still sends a query `accountId` that does not match the session, the request is denied.
 7. Measurements page shows bundle `defaultMetrics` for the selected device, with labels and units from the bundle / IO map.
 8. Series default window equals bundle `defaultRange` (`PT24H` unless the vertical overrides it).
 9. Empty telemetry returns 200 and an empty UI state.

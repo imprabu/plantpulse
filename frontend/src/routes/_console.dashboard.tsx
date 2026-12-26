@@ -94,12 +94,11 @@ function Dashboard() {
     setHealthError(null);
     setHealthLoaded(false);
     Promise.all([
-      fetchLastSeen({ accountId: session.accountId, groupCodes }, ctx),
+      fetchLastSeen({ groupCodes }, ctx),
       Promise.all(
         shownSites.map((site) =>
           fetchLatestMeasurements(
             {
-              accountId: session.accountId!,
               groupId: site.id,
               groupCode: site.code,
             },
